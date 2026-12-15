@@ -1,0 +1,3241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Care Navigation Command Center</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .whiteboard-grid {
+      background-image: radial-gradient(rgba(148, 163, 184, 0.35) 1px, transparent 1px);
+      background-size: 18px 18px;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen antialiased">
+  <!-- Top Command Bar -->
+  <header class="bg-white border-b border-slate-200/80 sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <span class="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-blue-600 text-white font-bold text-sm shrink-0">CN</span>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-sm font-bold text-slate-900 truncate">Care Navigation Command Center</span>
+            <span id="topbar-workspace-label" class="text-xs font-medium text-slate-500">Command Center</span>
+          </div>
+          <p id="save-status-indicator" class="text-[11px] text-slate-400">Saved locally</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <button type="button" id="live-edit-toggle-btn" onclick="toggleLiveInlineEditMode()" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-50 text-amber-900 border border-amber-200 hover:bg-amber-100 transition cursor-pointer">
+          ✎ Live Edit: ON
+        </button>
+        <button type="button" onclick="syncAllLiveSources(true)" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 transition cursor-pointer">
+          ↻ Sync Live Sources
+        </button>
+        <button type="button" onclick="exportStandaloneHtml()" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800 transition cursor-pointer">
+          Export HTML
+        </button>
+        <label class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 transition cursor-pointer">
+          Import JSON
+          <input type="file" accept=".json,application/json" onchange="handleImportJson(event)" class="hidden" />
+        </label>
+        <button type="button" onclick="resetWorkspaceConfirm()" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white text-rose-600 border border-rose-200 hover:bg-rose-50 transition cursor-pointer">
+          Reset Demo
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Page Container -->
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <!-- Hero Banner -->
+    <section class="bg-gradient-to-r from-slate-900 via-slate-800 to-indigo-950 text-white rounded-3xl p-6 sm:p-8 shadow-sm text-center">
+      <div class="flex flex-col items-center justify-center gap-4">
+        <div class="space-y-1.5 flex flex-col items-center">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-indigo-300">Yuvo Health · Care Navigation &amp; Outreach Operations</p>
+          <h1 id="hero-banner-title" data-editable="heroTitle" contenteditable="true" onblur="handleInlineTextUpdate(this)" onkeydown="handleInlineKeydown(event, this)" class="text-2xl sm:text-3xl font-extrabold tracking-tight rounded-xl px-2 py-0.5 hover:bg-white/10 focus:bg-white/15 focus:outline-none focus:ring-2 focus:ring-indigo-300/60 transition cursor-text">Care Navigation Command Center</h1>
+          <p id="hero-banner-subtitle" data-editable="heroSubtitle" contenteditable="true" onblur="handleInlineTextUpdate(this)" onkeydown="handleInlineKeydown(event, this)" class="text-sm text-slate-300 max-w-2xl mx-auto rounded-xl px-2 py-0.5 hover:bg-white/10 focus:bg-white/15 focus:outline-none focus:ring-2 focus:ring-indigo-300/60 transition cursor-text">
+            Partner health centers, active outreach sheets, outcome rollups, team whiteboard, upcoming calendar &amp; Zoom Care Management extracts, and 30-day archive.
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 shrink-0">
+          <button type="button" onclick="openCardSubpage('card-whiteboard')" class="px-4 py-2 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/20 text-white border border-white/15 transition cursor-pointer">
+            Whiteboard &amp; Zoom
+          </button>
+          <button type="button" onclick="openCardSubpage('card-archive')" class="px-4 py-2 rounded-xl text-xs font-semibold bg-amber-400/90 hover:bg-amber-300 text-slate-950 transition cursor-pointer">
+            30-Day Archive
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Team Time Off / PTO Strip Directly Under Banner -->
+    <section id="team-pto-strip" class="bg-white rounded-2xl border border-slate-200/85 p-4 shadow-2xs space-y-3 text-center"></section>
+
+    <!-- Dynamic View Container (Home Grid or Active Subpage) -->
+    <div id="app-view" class="space-y-6 text-center"></div>
+  </main>
+
+  <!-- Toast Notification -->
+  <div id="toast-banner" class="fixed bottom-5 right-5 z-50 hidden max-w-sm rounded-2xl px-4 py-3 text-xs font-semibold shadow-lg border transition"></div>
+
+  <!-- Modal Backdrop & Container -->
+  <div id="modal-backdrop" class="fixed inset-0 z-40 hidden bg-slate-900/50 backdrop-blur-[1px] items-center justify-center p-4 overflow-y-auto">
+    <div id="modal-panel" class="bg-white rounded-3xl border border-slate-200 shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6 space-y-5"></div>
+  </div>
+
+  <!-- Embedded Initial State Seed -->
+  <script id="embedded-initial-state" type="application/json">null</script>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // Optional: Paste your Firebase web app config below so teammates on a published link share live data.
+    // Leave apiKey empty ("") if relying on an injected __firebase_config or local browser storage only.
+    const SHARED_FIREBASE_CONFIG = {
+      apiKey: "",
+      authDomain: "",
+      projectId: "",
+      storageBucket: "",
+      messagingSenderId: "",
+      appId: ""
+    };
+
+    const appId = typeof __app_id !== "undefined" && __app_id
+      ? __app_id
+      : (SHARED_FIREBASE_CONFIG.projectId || "care-nav-command-center");
+    const initialAuthToken = typeof __initial_auth_token !== "undefined" ? __initial_auth_token : null;
+
+    let firebaseConfig = null;
+    try {
+      if (typeof __firebase_config !== "undefined" && __firebase_config) {
+        firebaseConfig = typeof __firebase_config === "string" ? JSON.parse(__firebase_config) : __firebase_config;
+      } else if (SHARED_FIREBASE_CONFIG && SHARED_FIREBASE_CONFIG.apiKey) {
+        firebaseConfig = SHARED_FIREBASE_CONFIG;
+      }
+    } catch (err) {
+      console.warn("Firebase config parse error:", err);
+    }
+
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let cloudDocRef = null;
+    let unsubscribeCloud = null;
+    let applyingCloudSnapshot = false;
+    let cloudSaveTimer = null;
+
+    function updateSyncStatusBadge(text) {
+      const ind = document.getElementById("save-status-indicator");
+      if (ind) ind.textContent = text;
+    }
+
+    function getSharedWorkspaceDocRef() {
+      if (!db || !currentUser) return null;
+      return doc(db, "artifacts", appId, "public", "data", "workspace", "shared_state");
+    }
+
+    async function flushCloudStateSave() {
+      if (applyingCloudSnapshot) return;
+      if (!cloudDocRef || !currentUser || !window.__appState) return;
+      try {
+        await setDoc(cloudDocRef, {
+          state: JSON.parse(JSON.stringify(window.__appState)),
+          updatedAt: new Date().toISOString(),
+          updatedBy: currentUser.uid
+        });
+        updateSyncStatusBadge("Synced to shared cloud · " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
+      } catch (err) {
+        console.warn("Cloud save error:", err);
+        updateSyncStatusBadge("Saved locally (cloud sync retry pending)");
+      }
+    }
+
+    window.scheduleCloudSync = function scheduleCloudSync() {
+      if (!cloudDocRef || !currentUser || applyingCloudSnapshot) return;
+      clearTimeout(cloudSaveTimer);
+      cloudSaveTimer = setTimeout(() => {
+        flushCloudStateSave();
+      }, 300);
+    };
+
+    function subscribeToSharedWorkspace() {
+      if (!cloudDocRef || !currentUser) return;
+      if (typeof unsubscribeCloud === "function") {
+        unsubscribeCloud();
+        unsubscribeCloud = null;
+      }
+
+      unsubscribeCloud = onSnapshot(
+        cloudDocRef,
+        async (snap) => {
+          if (!snap.exists()) {
+            if (window.__appState) {
+              await flushCloudStateSave();
+            }
+            return;
+          }
+
+          const payload = snap.data() || {};
+          if (!payload.state || typeof payload.state !== "object") return;
+
+          applyingCloudSnapshot = true;
+          try {
+            window.__applyRemoteWorkspaceState(payload.state);
+            updateSyncStatusBadge("Live cloud synced · " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
+          } finally {
+            applyingCloudSnapshot = false;
+          }
+        },
+        (err) => {
+          console.warn("Cloud subscription error:", err);
+          updateSyncStatusBadge("Saved locally");
+        }
+      );
+    }
+
+    async function initSharedCloudSync() {
+      if (!firebaseConfig || !firebaseConfig.apiKey) {
+        updateSyncStatusBadge("Saved locally");
+        return;
+      }
+
+      try {
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+
+        if (initialAuthToken) {
+          await signInWithCustomToken(auth, initialAuthToken);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        currentUser = auth.currentUser;
+        if (!currentUser) return;
+
+        cloudDocRef = getSharedWorkspaceDocRef();
+        const existingSnap = await getDoc(cloudDocRef);
+        if (existingSnap.exists() && existingSnap.data()?.state) {
+          applyingCloudSnapshot = true;
+          try {
+            window.__applyRemoteWorkspaceState(existingSnap.data().state);
+          } finally {
+            applyingCloudSnapshot = false;
+          }
+        } else if (window.__appState) {
+          await flushCloudStateSave();
+        }
+
+        subscribeToSharedWorkspace();
+      } catch (err) {
+        console.warn("Cloud initialization error:", err);
+        updateSyncStatusBadge("Saved locally");
+      }
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      setTimeout(() => {
+        initSharedCloudSync();
+      }, 0);
+    });
+  </script>
+
+  <script>
+    const STORAGE_KEY = "care_nav_command_center_v1";
+    const USER_MODIFIED_KEY = "care_nav_user_modified_v1";
+
+    const SHEET_STAGE_OPTIONS = [
+      "Active - Round 1",
+      "Active - Round 2",
+      "Active - Round 3",
+      "Continuous",
+      "Paused",
+      "Completed",
+      "Archive"
+    ];
+
+    const SHEET_STAGE_BADGES = {
+      "Active - Round 1": "bg-emerald-50 text-emerald-700 border-emerald-200",
+      "Active - Round 2": "bg-teal-50 text-teal-700 border-teal-200",
+      "Active - Round 3": "bg-blue-50 text-blue-700 border-blue-200",
+      "Continuous": "bg-indigo-50 text-indigo-700 border-indigo-200",
+      "Paused": "bg-amber-50 text-amber-800 border-amber-200",
+      "Completed": "bg-slate-100 text-slate-700 border-slate-300",
+      "Archive": "bg-slate-200/80 text-slate-800 border-slate-300"
+    };
+
+    const COLOR_MAP = {
+      blue: { badge: "bg-blue-50 text-blue-700 border-blue-200", iconBg: "bg-blue-50 text-blue-600" },
+      emerald: { badge: "bg-emerald-50 text-emerald-700 border-emerald-200", iconBg: "bg-emerald-50 text-emerald-600" },
+      purple: { badge: "bg-purple-50 text-purple-700 border-purple-200", iconBg: "bg-purple-50 text-purple-600" },
+      amber: { badge: "bg-amber-50 text-amber-800 border-amber-200", iconBg: "bg-amber-50 text-amber-600" },
+      slate: { badge: "bg-slate-100 text-slate-700 border-slate-200", iconBg: "bg-slate-100 text-slate-700" }
+    };
+
+    function getTodayISO() {
+      const d = new Date();
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, "0");
+      const dd = String(d.getDate()).padStart(2, "0");
+      return `${yyyy}-${mm}-${dd}`;
+    }
+
+    function addDaysISO(isoStr, days) {
+      const parts = String(isoStr || getTodayISO()).split("-").map(Number);
+      const dt = new Date(parts[0] || 2026, (parts[1] || 1) - 1, parts[2] || 1);
+      dt.setDate(dt.getDate() + Number(days || 0));
+      const yyyy = dt.getFullYear();
+      const mm = String(dt.getMonth() + 1).padStart(2, "0");
+      const dd = String(dt.getDate()).padStart(2, "0");
+      return `${yyyy}-${mm}-${dd}`;
+    }
+
+    function formatDisplayDate(isoStr) {
+      if (!isoStr) return "";
+      const parts = String(isoStr).split("-").map(Number);
+      if (parts.length < 3 || parts.some(isNaN)) return String(isoStr);
+      const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+      return dt.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function deepClone(obj) {
+      return JSON.parse(JSON.stringify(obj));
+    }
+
+    const DEFAULT_STATE = {
+      cards: [
+        {
+          id: "card-centers",
+          type: "centers",
+          title: "Health Centers",
+          subtitle: "Partner websites, contacts and clinic outreach guidelines",
+          footer: "4 Partner Centers · Maps & Guidelines",
+          icon: "building",
+          color: "blue",
+          url: ""
+        },
+        {
+          id: "card-sheets",
+          type: "sheets",
+          title: "Active Outreach Sheets",
+          subtitle: "Live Google Sheets for unengaged, screening & post-discharge lists",
+          footer: "Rounds, Continuous, Completed & Archive",
+          icon: "sheet",
+          color: "emerald",
+          url: ""
+        },
+        {
+          id: "card-outcomes",
+          type: "outcomes",
+          title: "Outreach Outcome Tracker",
+          subtitle: "Last outreach dates, live outcome calculator & center report-outs",
+          footer: "Scheduled, New PCP, Unreachable & Reports",
+          icon: "chart",
+          color: "purple",
+          url: ""
+        },
+        {
+          id: "card-whiteboard",
+          type: "whiteboard",
+          title: "Team Whiteboard & Meetings",
+          subtitle: "Persistent team notes, links, calendar & Zoom Care Management extracts",
+          footer: "Whiteboard + Calendar + Zoom Notes",
+          icon: "board",
+          color: "amber",
+          url: ""
+        },
+        {
+          id: "card-archive",
+          type: "archive",
+          title: "Archived Notes & Sheets",
+          subtitle: "Whiteboard notes older than 30 days & archived outreach sheets",
+          footer: "30-Day Note Archive + Sheet Archive",
+          icon: "folder",
+          color: "slate",
+          url: ""
+        }
+      ],
+      centers: [
+        {
+          id: "hc-eastside",
+          name: "Eastside Community Health Center",
+          badge: "FQHC Partner",
+          address: "1420 Eastside Ave, New York, NY 10029",
+          website: "https://findahealthcenter.hrsa.gov/",
+          contactName: "Maria Gonzalez, RN — Care Coordination Lead",
+          contactInfo: "mgonzalez@eastsidechc.org · (212) 555-0148 ext. 204",
+          guidelines: "Prioritize 72-hr hospital post-discharge follow-ups and colorectal screening lists. Leave up to 2 voicemails spaced 48 hrs apart before marking unreachable. Spanish/English scheduling desk open Mon–Fri 8am–6pm."
+        },
+        {
+          id: "hc-harborview",
+          name: "Harborview Family Health",
+          badge: "Metro Network",
+          address: "480 Harborview Blvd, New York, NY 10013",
+          website: "https://findahealthcenter.hrsa.gov/",
+          contactName: "David Chen — Population Health Manager",
+          contactInfo: "dchen@harborviewfh.org · (212) 555-0192",
+          guidelines: "Monthly unengaged member lists arrive on the 1st Tuesday. Include full breakdown of disconnected numbers vs. multiple voicemails in Friday report-outs so front desk can flag chart updates."
+        },
+        {
+          id: "hc-sunrise",
+          name: "Sunrise Clinic",
+          badge: "Primary Care",
+          address: "215 Sunrise Way, Brooklyn, NY 11201",
+          website: "https://findahealthcenter.hrsa.gov/",
+          contactName: "Carlos Mendez — Care Operations Coordinator",
+          contactInfo: "cmendez@sunriseclinic.org · (718) 555-0177",
+          guidelines: "Highlight Saturday morning mammography and PCP new-patient slots for working members. Confirm preferred language and transportation needs prior to booking."
+        },
+        {
+          id: "hc-northgate",
+          name: "Northgate Health Partners",
+          badge: "Community Care",
+          address: "910 Northgate Plaza, Bronx, NY 10451",
+          website: "https://findahealthcenter.hrsa.gov/",
+          contactName: "Priya Patel — Quality & Outreach Lead",
+          contactInfo: "ppatel@northgatehp.org · (718) 555-0134",
+          guidelines: "Confirm PCP assignment status before outreach and log New PCP assignments whenever members need a primary care provider match."
+        }
+      ],
+      sheets: [
+        {
+          id: "sheet-1",
+          title: "Post-Discharge 72-Hour Outreach Tracker",
+          category: "Post-Discharge",
+          center: "Eastside Community Health Center",
+          status: "Active - Round 1",
+          url: "https://docs.google.com/spreadsheets/",
+          notes: "Checked daily at 8:30 AM. Log call attempts in Columns G–I, then enter final batch counts in the Outreach Outcome Tracker.",
+          archivedAt: "",
+          outcomeLoggedPromptDismissed: false
+        },
+        {
+          id: "sheet-2",
+          title: "Q4 Preventative Screenings Gap List (Colorectal & Mammography)",
+          category: "Screenings",
+          center: "Eastside Community Health Center",
+          status: "Active - Round 2",
+          url: "https://docs.google.com/spreadsheets/",
+          notes: "Wave 2 call pass in progress. Highlight disconnected phone numbers in yellow for clinic EHR cleanup.",
+          archivedAt: "",
+          outcomeLoggedPromptDismissed: false
+        },
+        {
+          id: "sheet-3",
+          title: "12+ Month Unengaged Members Re-Engagement Cohort",
+          category: "Unengaged Members",
+          center: "Harborview Family Health",
+          status: "Active - Round 1",
+          url: "https://docs.google.com/spreadsheets/",
+          notes: "Verify whether member already booked an upcoming visit before calling; log under 'Previously Scheduled' if found.",
+          archivedAt: "",
+          outcomeLoggedPromptDismissed: false
+        },
+        {
+          id: "sheet-4",
+          title: "Bilingual Call Scripts & Voicemail Templates",
+          category: "Reporting & Scripts",
+          center: "All Centers",
+          status: "Paused",
+          url: "https://docs.google.com/spreadsheets/",
+          notes: "Approved English & Spanish scripts for unengaged, screening, and hospital discharge outreach.",
+          archivedAt: "",
+          outcomeLoggedPromptDismissed: false
+        }
+      ],
+      outreachLogs: [
+        {
+          id: "log-1",
+          center: "Eastside Community Health Center",
+          date: "2026-12-11",
+          listType: "Hospital Post-Discharge",
+          scheduled: 18,
+          prevScheduled: 7,
+          selfSchedule: 4,
+          newPcp: 2,
+          outOfService: 3,
+          unreachable: 9,
+          note: "72-hour discharge batch complete"
+        },
+        {
+          id: "log-2",
+          center: "Harborview Family Health",
+          date: "2026-12-09",
+          listType: "Unengaged Members",
+          scheduled: 23,
+          prevScheduled: 10,
+          selfSchedule: 7,
+          newPcp: 3,
+          outOfService: 8,
+          unreachable: 19,
+          note: "December unengaged wave 1"
+        },
+        {
+          id: "log-3",
+          center: "Sunrise Clinic",
+          date: "2026-12-10",
+          listType: "Preventative Screenings",
+          scheduled: 18,
+          prevScheduled: 7,
+          selfSchedule: 6,
+          newPcp: 2,
+          outOfService: 5,
+          unreachable: 14,
+          note: "Saturday mammography push"
+        }
+      ],
+      whiteboard: {
+        scratchpad: "• Remember to confirm holiday clinic hours across all partner centers before booking late-December appointments.\n• Idea: Ask Harborview if they want disconnected phone numbers separated into a dedicated tab on their monthly report-out.",
+        notes: [
+          {
+            id: "note-1",
+            title: "Best call window for unengaged lists",
+            body: "Calling between 4:00 PM – 5:30 PM Tue/Thu boosted our live pickup rate noticeably compared to morning passes.",
+            tag: "Outreach Tip",
+            color: "amber",
+            pinned: true,
+            createdDate: "2026-12-10",
+            archivedAt: ""
+          },
+          {
+            id: "note-2",
+            title: "Pre-check EHR for Previously Scheduled",
+            body: "Quickly checking upcoming appointments before dialing saves ~10 mins per batch and gives centers cleaner 'Previously Scheduled' counts.",
+            tag: "Workflow",
+            color: "blue",
+            pinned: true,
+            createdDate: "2026-12-08",
+            archivedAt: ""
+          },
+          {
+            id: "note-3",
+            title: "Sunrise Clinic Screening Push",
+            body: "Carlos mentioned new Saturday morning mammography slots opening next week — great option for working members!",
+            tag: "Sunrise Clinic",
+            color: "emerald",
+            pinned: false,
+            createdDate: "2026-12-12",
+            archivedAt: ""
+          },
+          {
+            id: "note-4",
+            title: "November Outreach Workflow Audit",
+            body: "Reviewed outbound call pacing and voicemail follow-up spacing across November batches.",
+            tag: "Archive Sample",
+            color: "purple",
+            pinned: false,
+            createdDate: "2026-10-20",
+            archivedAt: "2026-11-25"
+          }
+        ],
+        miscLinks: [
+          {
+            id: "link-1",
+            title: "HRSA Health Center Finder",
+            url: "https://findahealthcenter.hrsa.gov/",
+            tag: "Clinic Lookup",
+            note: "Quick address & clinic directory lookup"
+          },
+          {
+            id: "link-2",
+            title: "Zoom Web Portal",
+            url: "https://zoom.us/",
+            tag: "Meetings",
+            note: "Join links, recordings & AI Companion summaries"
+          }
+        ],
+        meetings: [
+          {
+            id: "mtg-1",
+            title: "Care Management & Outreach Daily Standup",
+            date: getTodayISO(),
+            time: "9:30 AM",
+            tag: "Zoom",
+            url: "https://zoom.us/j/9000000001",
+            notes: "Review priority post-discharge callbacks, New PCP assignments, and daily outreach targets."
+          },
+          {
+            id: "mtg-2",
+            title: "Eastside CHC Care Management Readout",
+            date: addDaysISO(getTodayISO(), 2),
+            time: "1:00 PM",
+            tag: "Zoom",
+            url: "https://zoom.us/j/9000000002",
+            notes: "Share weekly scheduled visits, unreachable breakdown, and care navigator escalations."
+          }
+        ],
+        zoomNotes: [
+          {
+            id: "zoom-1",
+            title: "Weekly Care Management & Partner Sync",
+            date: "2026-12-11",
+            center: "Eastside Community Health Center",
+            url: "https://zoom.us/rec/share/sample-care-mgmt",
+            keywords: "Care management, Care navigator, Outreach, Cassie, Casey, Oriana",
+            extractedText: "Care Management:\n• Cassie reviewed 14 high-priority hospital discharges needing 72-hr outreach and warm handoffs.\n• Oriana and Casey aligned on care navigator follow-ups for members missing PCP assignments.",
+            nextSteps: [
+              "Cassie to complete high-priority post-discharge calls before 3:00 PM",
+              "Oriana & Casey to log New PCP requests for unengaged members"
+            ]
+          }
+        ]
+      },
+      ptoEntries: [
+        {
+          id: "pto-1",
+          memberName: "Cassie Parks",
+          startDate: addDaysISO(getTodayISO(), 3),
+          endDate: addDaysISO(getTodayISO(), 4),
+          label: "PTO",
+          source: "Manual"
+        }
+      ],
+      uiCopy: {
+        heroTitle: "Care Navigation Command Center",
+        heroSubtitle: "Partner health centers, active outreach sheets, outcome rollups, team whiteboard, upcoming calendar & Zoom Care Management extracts, and 30-day archive."
+      },
+      liveEditEnabled: true,
+      syncConfig: {
+        scriptUrl: "",
+        ptoCalendarId: "",
+        lastSyncedAt: ""
+      }
+    };
+
+    let appState = null;
+    let currentSubpageId = null;
+    let activeSheetCategory = "All";
+    let selectedCalendarDate = getTodayISO();
+    let outcomeSortMode = "recent";
+    let selectedBatchCenterFilter = "All";
+    let toastTimer = null;
+
+    function refreshAllReactiveViews() {
+      syncThirtyDayNoteArchives();
+      applyUiCopyToBanner();
+      renderTeamPtoStrip();
+      if (currentSubpageId) {
+        renderSubpage(currentSubpageId);
+      } else {
+        renderHome();
+      }
+      applyLiveEditModeToDom();
+    }
+
+    function normalizeSheetStage(status) {
+      const raw = String(status || "").trim();
+      const map = {
+        "active - round 1": "Active - Round 1",
+        "active - round 2": "Active - Round 2",
+        "active - round - 3": "Active - Round 3",
+        "active - round 3": "Active - Round 3",
+        "continuous": "Continuous",
+        "paused": "Paused",
+        "completed": "Completed",
+        "archive": "Archive",
+        "archived": "Archive",
+        "active": "Active - Round 1"
+      };
+      return map[raw.toLowerCase()] || (SHEET_STAGE_OPTIONS.includes(raw) ? raw : "Active - Round 1");
+    }
+
+    function isNotePastThirtyDays(note, todayIso = getTodayISO()) {
+      if (!note || note.pinned) return false;
+      const created = note.createdDate;
+      if (!created) return false;
+      const thirtyDaysAgo = addDaysISO(todayIso, -30);
+      return created < thirtyDaysAgo;
+    }
+
+    function syncThirtyDayNoteArchives() {
+      if (!appState || !appState.whiteboard) return false;
+      const notes = appState.whiteboard.notes || [];
+      const todayIso = getTodayISO();
+      let changed = false;
+      notes.forEach(n => {
+        if (!n.createdDate) {
+          n.createdDate = todayIso;
+          changed = true;
+        }
+        if (!n.archivedAt && isNotePastThirtyDays(n, todayIso)) {
+          n.archivedAt = todayIso;
+          changed = true;
+        }
+      });
+      if (changed) {
+        saveState();
+      }
+      return changed;
+    }
+
+    function getActiveWhiteboardNotes() {
+      syncThirtyDayNoteArchives();
+      return (appState.whiteboard?.notes || []).filter(n => !n.archivedAt);
+    }
+
+    function getArchivedWhiteboardNotes() {
+      syncThirtyDayNoteArchives();
+      return (appState.whiteboard?.notes || []).filter(n => Boolean(n.archivedAt));
+    }
+
+    function getActiveOutreachSheets() {
+      return (appState.sheets || []).filter(s => normalizeSheetStage(s.status) !== "Archive");
+    }
+
+    function getArchivedOutreachSheets() {
+      return (appState.sheets || []).filter(s => normalizeSheetStage(s.status) === "Archive");
+    }
+
+    function normalizeUrl(raw) {
+      const trimmed = String(raw || "").trim();
+      if (!trimmed) return "#";
+      if (/^https?:\/\//i.test(trimmed)) return trimmed;
+      return "https://" + trimmed;
+    }
+
+    function saveState() {
+      try {
+        appState.userModified = true;
+        appState.lastUpdatedAt = Date.now();
+        window.__appState = appState;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+        localStorage.setItem(USER_MODIFIED_KEY, "true");
+        const ind = document.getElementById("save-status-indicator");
+        if (ind) ind.textContent = "Saved locally · " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        if (typeof window.scheduleCloudSync === "function") {
+          window.scheduleCloudSync();
+        }
+      } catch (err) {
+        console.warn("Failed saving state:", err);
+      }
+    }
+
+    function loadState() {
+      let raw = null;
+      let hasLocalSave = false;
+      try {
+        const stored = localStorage.getItem(STORAGE_KEY);
+        if (stored) {
+          raw = JSON.parse(stored);
+          hasLocalSave = true;
+        }
+      } catch (err) {
+        console.warn("Failed reading localStorage:", err);
+      }
+
+      if (!raw) {
+        try {
+          const seedEl = document.getElementById("embedded-initial-state");
+          if (seedEl && seedEl.textContent && seedEl.textContent.trim() !== "null") {
+            raw = JSON.parse(seedEl.textContent);
+          }
+        } catch (err) {
+          console.warn("Failed reading embedded seed:", err);
+        }
+      }
+
+      const base = deepClone(DEFAULT_STATE);
+      const isUserCustomized = Boolean(
+        raw?.userModified || localStorage.getItem(USER_MODIFIED_KEY) === "true"
+      );
+
+      if (!raw || typeof raw !== "object") {
+        base.userModified = false;
+        base.lastUpdatedAt = 0;
+        return base;
+      }
+
+      base.userModified = isUserCustomized;
+      base.lastUpdatedAt = Number(raw.lastUpdatedAt) || 0;
+
+      if (Array.isArray(raw.cards) && (raw.cards.length > 0 || isUserCustomized)) {
+        base.cards = raw.cards.map((c, idx) => ({
+          id: c.id || `card-${idx + 1}`,
+          type: c.type || "custom",
+          title: c.title || "Untitled Card",
+          subtitle: c.subtitle ?? "",
+          footer: c.footer ?? "",
+          icon: c.icon || "clipboard",
+          color: COLOR_MAP[c.color] ? c.color : "blue",
+          url: c.url || ""
+        }));
+        if (!base.cards.some(c => c.type === "archive")) {
+          base.cards.push(deepClone(DEFAULT_STATE.cards[4]));
+        }
+      }
+
+      if (Array.isArray(raw.centers) && (raw.centers.length > 0 || isUserCustomized)) {
+        base.centers = raw.centers.map((hc, idx) => ({
+          id: hc.id || `hc-${idx + 1}`,
+          name: hc.name || "Health Center",
+          badge: hc.badge ?? "",
+          address: hc.address ?? "",
+          website: hc.website ?? "",
+          contactName: hc.contactName ?? "",
+          contactInfo: hc.contactInfo ?? "",
+          guidelines: hc.guidelines ?? ""
+        }));
+      }
+
+      if (Array.isArray(raw.sheets) && (raw.sheets.length > 0 || isUserCustomized)) {
+        base.sheets = raw.sheets.map((s, idx) => ({
+          id: s.id || `sheet-${idx + 1}`,
+          title: s.title || "Untitled Sheet",
+          category: s.category || "Unengaged Members",
+          center: s.center || "All Centers",
+          status: normalizeSheetStage(s.status),
+          url: s.url || "",
+          notes: s.notes ?? "",
+          archivedAt: s.archivedAt || "",
+          outcomeLoggedPromptDismissed: Boolean(s.outcomeLoggedPromptDismissed)
+        }));
+      }
+
+      if (Array.isArray(raw.outreachLogs) && (raw.outreachLogs.length > 0 || isUserCustomized)) {
+        base.outreachLogs = raw.outreachLogs.map((l, idx) => ({
+          id: l.id || `log-${idx + 1}`,
+          center: l.center || "Eastside Community Health Center",
+          date: l.date || getTodayISO(),
+          listType: l.listType || "Unengaged Members",
+          scheduled: Number(l.scheduled) || 0,
+          prevScheduled: Number(l.prevScheduled) || 0,
+          selfSchedule: Number(l.selfSchedule) || 0,
+          newPcp: Number(l.newPcp) || 0,
+          outOfService: Number(l.outOfService) || 0,
+          unreachable: Number(l.unreachable) || 0,
+          note: l.note ?? ""
+        }));
+      }
+
+      if (raw.whiteboard && typeof raw.whiteboard === "object") {
+        if (typeof raw.whiteboard.scratchpad === "string") {
+          base.whiteboard.scratchpad = raw.whiteboard.scratchpad;
+        }
+        if (Array.isArray(raw.whiteboard.notes) && (raw.whiteboard.notes.length > 0 || isUserCustomized)) {
+          base.whiteboard.notes = raw.whiteboard.notes.map((n, idx) => ({
+            id: n.id || `note-${idx + 1}`,
+            title: n.title ?? "",
+            body: n.body ?? "",
+            tag: n.tag ?? "",
+            color: ["amber", "blue", "emerald", "rose", "purple"].includes(n.color) ? n.color : "amber",
+            pinned: Boolean(n.pinned),
+            createdDate: n.createdDate || getTodayISO(),
+            archivedAt: n.archivedAt || ""
+          }));
+        }
+        if (Array.isArray(raw.whiteboard.miscLinks) && (raw.whiteboard.miscLinks.length > 0 || isUserCustomized)) {
+          base.whiteboard.miscLinks = raw.whiteboard.miscLinks.map((lnk, idx) => ({
+            id: lnk.id || `link-${idx + 1}`,
+            title: lnk.title || "Reference Link",
+            url: lnk.url || "",
+            tag: lnk.tag ?? "",
+            note: lnk.note ?? ""
+          }));
+        }
+        if (Array.isArray(raw.whiteboard.meetings) && (raw.whiteboard.meetings.length > 0 || isUserCustomized)) {
+          base.whiteboard.meetings = raw.whiteboard.meetings.map((m, idx) => ({
+            id: m.id || `mtg-${idx + 1}`,
+            title: m.title || "Meeting",
+            date: m.date || getTodayISO(),
+            time: m.time ?? "",
+            tag: m.tag || "Zoom",
+            url: m.url ?? "",
+            notes: m.notes ?? ""
+          }));
+        }
+        if (Array.isArray(raw.whiteboard.zoomNotes) && (raw.whiteboard.zoomNotes.length > 0 || isUserCustomized)) {
+          base.whiteboard.zoomNotes = raw.whiteboard.zoomNotes.map((z, idx) => ({
+            id: z.id || `zoom-${idx + 1}`,
+            title: z.title || "Zoom Summary",
+            date: z.date || getTodayISO(),
+            center: z.center ?? "",
+            url: z.url ?? "",
+            keywords: z.keywords || "Care management, Care navigator, Outreach, Cassie, Casey, Oriana",
+            extractedText: z.extractedText ?? "",
+            nextSteps: Array.isArray(z.nextSteps) ? z.nextSteps : []
+          }));
+        }
+      }
+
+      if (Array.isArray(raw.ptoEntries) && (raw.ptoEntries.length > 0 || isUserCustomized)) {
+        base.ptoEntries = raw.ptoEntries.map((p, idx) => ({
+          id: p.id || `pto-${idx + 1}`,
+          memberName: p.memberName || "Team Member",
+          startDate: p.startDate || getTodayISO(),
+          endDate: p.endDate || p.startDate || getTodayISO(),
+          label: p.label || "PTO",
+          source: p.source || "Manual"
+        }));
+      }
+
+      if (raw.syncConfig && typeof raw.syncConfig === "object") {
+        base.syncConfig = {
+          scriptUrl: String(raw.syncConfig.scriptUrl || ""),
+          ptoCalendarId: String(raw.syncConfig.ptoCalendarId || ""),
+          lastSyncedAt: String(raw.syncConfig.lastSyncedAt || "")
+        };
+      }
+
+      if (raw.uiCopy && typeof raw.uiCopy === "object") {
+        base.uiCopy = {
+          heroTitle: typeof raw.uiCopy.heroTitle === "string" && raw.uiCopy.heroTitle.trim() ? raw.uiCopy.heroTitle : base.uiCopy.heroTitle,
+          heroSubtitle: typeof raw.uiCopy.heroSubtitle === "string" ? raw.uiCopy.heroSubtitle : base.uiCopy.heroSubtitle
+        };
+      }
+
+      if (typeof raw.liveEditEnabled === "boolean") {
+        base.liveEditEnabled = raw.liveEditEnabled;
+      }
+
+      if (hasLocalSave && !isUserCustomized) {
+        base.userModified = false;
+      }
+
+      return base;
+    }
+
+    function applyLiveEditModeToDom() {
+      const enabled = appState?.liveEditEnabled !== false;
+      const btn = document.getElementById("live-edit-toggle-btn");
+      if (btn) {
+        btn.textContent = enabled ? "✎ Live Edit: ON" : "✎ Live Edit: OFF";
+        btn.className = enabled
+          ? "px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-50 text-amber-900 border border-amber-200 hover:bg-amber-100 transition cursor-pointer"
+          : "px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200 hover:bg-slate-200 transition cursor-pointer";
+      }
+
+      document.querySelectorAll("[data-editable]").forEach(el => {
+        el.setAttribute("contenteditable", enabled ? "true" : "false");
+        if (!enabled) {
+          el.classList.remove("hover:bg-slate-100/80", "hover:bg-white/10", "cursor-text");
+        }
+      });
+    }
+
+    function toggleLiveInlineEditMode() {
+      appState.liveEditEnabled = !(appState.liveEditEnabled !== false);
+      saveState();
+      applyLiveEditModeToDom();
+      showToast(appState.liveEditEnabled ? "Live inline editing enabled — click any highlighted text to edit" : "Live inline editing paused", "info");
+    }
+
+    function handleInlineKeydown(e, el) {
+      const allowMultiline = el?.dataset?.multiline === "true";
+      if (!allowMultiline && e.key === "Enter") {
+        e.preventDefault();
+        el.blur();
+      }
+    }
+
+    function handleInlineTextUpdate(el) {
+      if (!el || appState?.liveEditEnabled === false) return;
+      const field = el.dataset.editable || "";
+      const id = el.dataset.id || "";
+      const nextVal = el.innerText.replace(/\u00a0/g, " ").trim();
+
+      if (field === "heroTitle") {
+        if (!nextVal) {
+          el.innerText = appState.uiCopy?.heroTitle || "Care Navigation Command Center";
+          return;
+        }
+        appState.uiCopy = appState.uiCopy || {};
+        appState.uiCopy.heroTitle = nextVal;
+      } else if (field === "heroSubtitle") {
+        appState.uiCopy = appState.uiCopy || {};
+        appState.uiCopy.heroSubtitle = nextVal;
+      } else if (field === "cardTitle" && id) {
+        const card = (appState.cards || []).find(c => c.id === id);
+        if (!card || !nextVal) return;
+        card.title = nextVal;
+        if (currentSubpageId === id) {
+          const topbarLabel = document.getElementById("topbar-workspace-label");
+          if (topbarLabel) topbarLabel.textContent = nextVal;
+          const subTitle = document.getElementById("subpage-header-title");
+          if (subTitle && subTitle !== el) subTitle.innerText = nextVal;
+        }
+      } else if (field === "cardSubtitle" && id) {
+        const card = (appState.cards || []).find(c => c.id === id);
+        if (!card) return;
+        card.subtitle = nextVal;
+        if (currentSubpageId === id) {
+          const subDesc = document.getElementById("subpage-header-subtitle");
+          if (subDesc && subDesc !== el) subDesc.innerText = nextVal;
+        }
+      } else if (field === "cardFooter" && id) {
+        const card = (appState.cards || []).find(c => c.id === id);
+        if (!card) return;
+        card.footer = nextVal;
+      } else if (field === "centerGuidelines" && id) {
+        const hc = (appState.centers || []).find(c => c.id === id);
+        if (!hc) return;
+        hc.guidelines = nextVal;
+      } else if (field === "noteBody" && id) {
+        const note = (appState.whiteboard?.notes || []).find(n => n.id === id);
+        if (!note) return;
+        note.body = nextVal;
+      } else if (field === "miscLinkNote" && id) {
+        const lnk = (appState.whiteboard?.miscLinks || []).find(l => l.id === id);
+        if (!lnk) return;
+        lnk.note = nextVal;
+      } else if (field === "meetingNotes" && id) {
+        const mtg = (appState.whiteboard?.meetings || []).find(m => m.id === id);
+        if (!mtg) return;
+        mtg.notes = nextVal;
+      } else if (field === "batchNote" && id) {
+        const log = (appState.outreachLogs || []).find(l => l.id === id);
+        if (!log) return;
+        log.note = nextVal;
+      }
+
+      saveState();
+      refreshAllReactiveViews();
+      showToast("Saved live edit & updated counts", "success");
+    }
+
+    function applyUiCopyToBanner() {
+      const titleEl = document.getElementById("hero-banner-title");
+      const subEl = document.getElementById("hero-banner-subtitle");
+      if (titleEl && appState?.uiCopy?.heroTitle) titleEl.innerText = appState.uiCopy.heroTitle;
+      if (subEl && appState?.uiCopy?.heroSubtitle) subEl.innerText = appState.uiCopy.heroSubtitle;
+    }
+
+    function showToast(message, type = "info") {
+      const el = document.getElementById("toast-banner");
+      if (!el) return;
+      const palette = {
+        success: "bg-emerald-900 text-emerald-50 border-emerald-700",
+        warn: "bg-amber-900 text-amber-50 border-amber-700",
+        error: "bg-rose-900 text-rose-50 border-rose-700",
+        info: "bg-slate-900 text-white border-slate-700"
+      };
+      el.className = `fixed bottom-5 right-5 z-50 max-w-sm rounded-2xl px-4 py-3 text-xs font-semibold shadow-lg border transition ${palette[type] || palette.info}`;
+      el.textContent = message;
+      el.classList.remove("hidden");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add("hidden");
+      }, 3600);
+    }
+
+    function openModalPanel(innerHtml) {
+      const backdrop = document.getElementById("modal-backdrop");
+      const panel = document.getElementById("modal-panel");
+      if (!backdrop || !panel) return;
+      panel.innerHTML = innerHtml;
+      backdrop.classList.remove("hidden");
+      backdrop.classList.add("flex");
+    }
+
+    function closeModal() {
+      const backdrop = document.getElementById("modal-backdrop");
+      const panel = document.getElementById("modal-panel");
+      if (!backdrop || !panel) return;
+      panel.innerHTML = "";
+      backdrop.classList.add("hidden");
+      backdrop.classList.remove("flex");
+    }
+
+    document.addEventListener("click", (e) => {
+      const backdrop = document.getElementById("modal-backdrop");
+      if (e.target === backdrop) closeModal();
+    });
+
+    function matchTrackedPtoMember(text) {
+      const s = String(text || "").toLowerCase();
+      if (/\bcassie\s*p\b|\bcassie\s+parks\b|\bcassie\b/.test(s)) return "Cassie Parks";
+      if (/\boriana\s*r\b|\boriana\s+roman\b|\boriana\b/.test(s)) return "Oriana Roman";
+      if (/\bkaesy\s*v\b|\bkaesy\s+vazquez\b|\bkaesy\b|\bcasey\b/.test(s)) return "Kaesy Vazquez";
+      return null;
+    }
+
+    function renderTeamPtoStrip() {
+      const strip = document.getElementById("team-pto-strip");
+      if (!strip) return;
+      const today = getTodayISO();
+      const entries = (appState.ptoEntries || [])
+        .filter(p => (p.endDate || p.startDate) >= addDaysISO(today, -1))
+        .sort((a, b) => (a.startDate || "").localeCompare(b.startDate || ""));
+
+      const pillsHtml = entries.length > 0
+        ? entries.map(p => {
+          const isToday = p.startDate <= today && (p.endDate || p.startDate) >= today;
+          const dateRange = p.endDate && p.endDate !== p.startDate
+            ? `${formatDisplayDate(p.startDate)} – ${formatDisplayDate(p.endDate)}`
+            : formatDisplayDate(p.startDate);
+          return `
+            <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs ${isToday ? "bg-amber-50 border-amber-300 text-amber-950 font-semibold" : "bg-slate-50 border-slate-200 text-slate-700"}">
+              <span class="w-2 h-2 rounded-full ${isToday ? "bg-amber-500" : "bg-indigo-400"}"></span>
+              <span><strong>${escapeHtml(p.memberName)}</strong> · ${escapeHtml(dateRange)}</span>
+              <button type="button" onclick="deletePtoEntry('${escapeHtml(p.id)}')" title="Remove" class="text-slate-400 hover:text-rose-600 ml-0.5 cursor-pointer">×</button>
+            </div>
+          `;
+        }).join("")
+        : `<span class="text-xs text-slate-500">No upcoming PTO / time off found for Cassie P. / Cassie Parks, Oriana R. / Oriana Roman, or Kaesy V. / Kaesy Vazquez.</span>`;
+
+      strip.innerHTML = `
+        <div class="flex flex-col items-center justify-center gap-2.5 text-center">
+          <div class="flex flex-col items-center">
+            <div class="flex items-center justify-center gap-2 flex-wrap">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-700">Team Time Off / PTO</span>
+              <span class="text-[11px] text-slate-400">Cassie P. / Parks · Oriana R. / Roman · Kaesy V. / Vazquez</span>
+            </div>
+            <div class="mt-2 flex flex-wrap items-center justify-center gap-2">${pillsHtml}</div>
+          </div>
+          <div class="flex items-center justify-center gap-2 shrink-0">
+            <button type="button" onclick="openAddPtoModal()" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200/70 transition cursor-pointer">
+              + Add PTO
+            </button>
+            <button type="button" onclick="openSyncSettingsModal()" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 transition cursor-pointer">
+              GCal Sync
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function openAddPtoModal() {
+      openModalPanel(`
+        <div class="flex items-center justify-between">
+          <h2 class="text-lg font-bold text-slate-900">Add Team Time Off / PTO</h2>
+          <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-slate-700 text-xl leading-none cursor-pointer">×</button>
+        </div>
+        <form onsubmit="savePtoEntry(event)" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Team Member *</label>
+            <select id="pto-member" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+              <option value="Cassie Parks">Cassie P. / Cassie Parks</option>
+              <option value="Oriana Roman">Oriana R. / Oriana Roman</option>
+              <option value="Kaesy Vazquez">Kaesy V. / Kaesy Vazquez</option>
+            </select>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Start Date *</label>
+              <input id="pto-start" type="date" value="${getTodayISO()}" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">End Date *</label>
+              <input id="pto-end" type="date" value="${getTodayISO()}" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 cursor-pointer">Cancel</button>
+            <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 cursor-pointer">Save PTO</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function savePtoEntry(e) {
+      e.preventDefault();
+      const memberName = document.getElementById("pto-member").value;
+      const startDate = document.getElementById("pto-start").value;
+      const endDate = document.getElementById("pto-end").value || startDate;
+      appState.ptoEntries = appState.ptoEntries || [];
+      appState.ptoEntries.push({
+        id: "pto-" + Date.now(),
+        memberName,
+        startDate,
+        endDate: endDate < startDate ? startDate : endDate,
+        label: "PTO",
+        source: "Manual"
+      });
+      saveState();
+      closeModal();
+      renderTeamPtoStrip();
+      showToast(`Added PTO for ${memberName}`, "success");
+    }
+
+    function deletePtoEntry(id) {
+      appState.ptoEntries = (appState.ptoEntries || []).filter(p => p.id !== id);
+      saveState();
+      renderTeamPtoStrip();
+      showToast("Removed PTO entry", "info");
+    }
+
+    function getCenterSummary(centerName) {
+      const logs = (appState.outreachLogs || []).filter(l => l.center === centerName);
+      const totals = logs.reduce((acc, l) => {
+        acc.scheduled += Number(l.scheduled) || 0;
+        acc.prevScheduled += Number(l.prevScheduled) || 0;
+        acc.selfSchedule += Number(l.selfSchedule) || 0;
+        acc.newPcp += Number(l.newPcp) || 0;
+        acc.outOfService += Number(l.outOfService) || 0;
+        acc.unreachable += Number(l.unreachable) || 0;
+        return acc;
+      }, { scheduled: 0, prevScheduled: 0, selfSchedule: 0, newPcp: 0, outOfService: 0, unreachable: 0 });
+
+      const totalWorked = totals.scheduled + totals.prevScheduled + totals.selfSchedule + totals.newPcp + totals.outOfService + totals.unreachable;
+      const sortedLogs = logs.slice().sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+      const latest = sortedLogs[0] || null;
+      return {
+        batchCount: logs.length,
+        totalWorked,
+        lastDate: latest ? latest.date : "",
+        latestListType: latest ? latest.listType : "",
+        totals
+      };
+    }
+
+    function getCardLiveStatSummary(card) {
+      if (!card) return "Open";
+      switch (card.type) {
+        case "centers": {
+          const centers = appState.centers || [];
+          const totalBatches = (appState.outreachLogs || []).length;
+          return `${centers.length} ${centers.length === 1 ? "Center" : "Centers"} · ${totalBatches} ${totalBatches === 1 ? "Batch" : "Batches"}`;
+        }
+        case "sheets": {
+          const sheets = getActiveOutreachSheets();
+          const activeCount = sheets.filter(s => normalizeSheetStage(s.status).startsWith("Active") || normalizeSheetStage(s.status) === "Continuous").length;
+          const completedCount = sheets.filter(s => normalizeSheetStage(s.status) === "Completed").length;
+          return completedCount > 0
+            ? `${activeCount} Active · ${completedCount} Completed`
+            : `${activeCount} Active · ${sheets.length} Total`;
+        }
+        case "outcomes": {
+          const logs = appState.outreachLogs || [];
+          const totalOutreach = logs.reduce((acc, l) =>
+            acc + (Number(l.scheduled) || 0) + (Number(l.prevScheduled) || 0) + (Number(l.newPcp) || 0) +
+            (Number(l.selfSchedule) || 0) + (Number(l.outOfService) || 0) + (Number(l.unreachable) || 0), 0);
+          return `${totalOutreach} Outreach · ${logs.length} ${logs.length === 1 ? "Batch" : "Batches"}`;
+        }
+        case "whiteboard": {
+          const notesCount = getActiveWhiteboardNotes().length;
+          const meetingsCount = (appState.whiteboard?.meetings || []).length;
+          const linksCount = (appState.whiteboard?.miscLinks || []).length;
+          const zoomCount = (appState.whiteboard?.zoomNotes || []).length;
+          return `${notesCount} Notes · ${meetingsCount} Mtgs · ${linksCount + zoomCount} Items`;
+        }
+        case "archive": {
+          const archNotes = getArchivedWhiteboardNotes().length;
+          const archSheets = getArchivedOutreachSheets().length;
+          const batchCount = (appState.outreachLogs || []).length;
+          return `${archNotes} Notes · ${archSheets} Sheets · ${batchCount} Batches`;
+        }
+        default:
+          return "Open";
+      }
+    }
+
+    function renderHome() {
+      syncThirtyDayNoteArchives();
+      applyUiCopyToBanner();
+      currentSubpageId = null;
+      const topbarLabel = document.getElementById("topbar-workspace-label");
+      if (topbarLabel) topbarLabel.textContent = "Command Center";
+      renderTeamPtoStrip();
+
+      const view = document.getElementById("app-view");
+      const allCards = appState.cards || [];
+
+      const renderSingleHomeCard = (c) => {
+        const pal = COLOR_MAP[c.color] || COLOR_MAP.blue;
+        const statText = getCardLiveStatSummary(c);
+        return `
+          <div onclick="openCardSubpage('${escapeHtml(c.id)}')" class="group bg-white rounded-3xl border border-slate-200/85 hover:border-slate-300 p-6 shadow-2xs hover:shadow-md transition cursor-pointer flex flex-col items-center justify-between text-center gap-4">
+            <div class="w-full flex flex-col items-center space-y-3">
+              <div class="flex flex-col items-center gap-2">
+                <span class="inline-flex items-center justify-center w-10 h-10 rounded-2xl text-sm font-bold ${pal.iconBg}">●</span>
+                <span class="px-2.5 py-1 rounded-xl text-[11px] font-semibold border ${pal.badge}">${escapeHtml(statText)}</span>
+              </div>
+              <div class="max-w-md mx-auto space-y-1">
+                <h2 data-editable="cardTitle" data-id="${escapeHtml(c.id)}" onclick="event.stopPropagation()" onblur="handleInlineTextUpdate(this)" onkeydown="handleInlineKeydown(event, this)" class="text-lg font-bold text-slate-900 group-hover:text-blue-700 rounded-lg px-2 py-0.5 hover:bg-slate-100/80 focus:bg-amber-50/80 focus:outline-none focus:ring-2 focus:ring-blue-200 transition cursor-text">${escapeHtml(c.title)}</h2>
+                <p data-editable="cardSubtitle" data-id="${escapeHtml(c.id)}" onclick="event.stopPropagation()" onblur="handleInlineTextUpdate(this)" onkeydown="handleInlineKeydown(event, this)" class="text-xs text-slate-500 leading-relaxed rounded-lg px-2 py-0.5 hover:bg-slate-100/80 focus:bg-amber-50/80 focus:outline-none focus:ring-2 focus:ring-blue-200 transition cursor-text">${escapeHtml(c.subtitle)}</p>
+              </div>
+            </div>
+            <div class="w-full pt-3 border-t border-slate-100 flex flex-col items-center justify-center gap-1 text-xs text-slate-500">
+              <span data-editable="cardFooter" data-id="${escapeHtml(c.id)}" onclick="event.stopPropagation()" onblur="handleInlineTextUpdate(this)" onkeydown="handleInlineKeydown(event, this)" class="rounded-lg px-2 py-0.5 hover:bg-slate-100/80 focus:bg-amber-50/80 focus:outline-none focus:ring-2 focus:ring-blue-200 transition cursor-text">${escapeHtml(c.footer)}</span>
+              <span class="font-semibold text-slate-700 group-hover:translate-x-0.5 transition">Open →</span>
+            </div>
+          </div>
+        `;
+      };
+
+      const findByType = (type) => allCards.find(c => c.type === type);
+      const centersCard = findByType("centers");
+      const sheetsCard = findByType("sheets");
+      const outcomesCard = findByType("outcomes");
+      const archiveCard = findByType("archive");
+      const whiteboardCard = findByType("whiteboard");
+
+      const placedIds = new Set(
+        [centersCard, sheetsCard, outcomesCard, archiveCard, whiteboardCard]
+          .filter(Boolean)
+          .map(c => c.id)
+      );
+      const extraCards = allCards.filter(c => !placedIds.has(c.id));
+
+      const row1Html = centersCard
+        ? `<div class="grid grid-cols-1 gap-5">${renderSingleHomeCard(centersCard)}</div>`
+        : "";
+
+      const row2Cards = [sheetsCard, outcomesCard].filter(Boolean);
+      const row2Html = row2Cards.length > 0
+        ? `<div class="grid grid-cols-1 md:grid-cols-2 gap-5">${row2Cards.map(renderSingleHomeCard).join("")}</div>`
+        : "";
+
+      const row3Cards = [archiveCard, whiteboardCard].filter(Boolean);
+      const row3Html = row3Cards.length > 0
+        ? `<div class="grid grid-cols-1 md:grid-cols-2 gap-5">${row3Cards.map(renderSingleHomeCard).join("")}</div>`
+        : "";
+
+      const extraHtml = extraCards.length > 0
+        ? `<div class="grid grid-cols-1 md:grid-cols-2 gap-5">${extraCards.map(renderSingleHomeCard).join("")}</div>`
+        : "";
+
+      const totalCenters = (appState.centers || []).length;
+      const activeSheetsCount = getActiveOutreachSheets().length;
+      const totalOutreach = (appState.outreachLogs || []).reduce((acc, l) =>
+        acc + (Number(l.scheduled) || 0) + (Number(l.prevScheduled) || 0) + (Number(l.newPcp) || 0) +
+        (Number(l.selfSchedule) || 0) + (Number(l.outOfService) || 0) + (Number(l.unreachable) || 0), 0);
+      const totalArchivedItems = getArchivedWhiteboardNotes().length + getArchivedOutreachSheets().length;
+
+      const summaryStripHtml = `
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+          <div class="bg-white rounded-2xl border border-slate-200/85 px-4 py-3 shadow-2xs">
+            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Partner Centers</p>
+            <p class="text-lg font-extrabold text-slate-900 mt-0.5">${totalCenters}</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200/85 px-4 py-3 shadow-2xs">
+            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Active Sheets</p>
+            <p class="text-lg font-extrabold text-emerald-700 mt-0.5">${activeSheetsCount}</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200/85 px-4 py-3 shadow-2xs">
+            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Member Outreached</p>
+            <p class="text-lg font-extrabold text-purple-700 mt-0.5">${totalOutreach}</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200/85 px-4 py-3 shadow-2xs">
+            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Archived Items</p>
+            <p class="text-lg font-extrabold text-slate-800 mt-0.5">${totalArchivedItems}</p>
+          </div>
+        </div>
+      `;
+
+      view.innerHTML = `<section class="space-y-5">${summaryStripHtml}${row1Html}${row2Html}${row3Html}${extraHtml}</section>`;
+      applyLiveEditModeToDom();
+    }
+
+    function openCardSubpage(cardId) {
+      const card = (appState.cards || []).find(c => c.id === cardId);
+      if (!card) return renderHome();
+      currentSubpageId = cardId;
+      renderSubpage(cardId);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function renderSubpage(cardId) {
+      const card = (appState.cards || []).find(c => c.id === cardId);
+      if (!card) return renderHome();
+      syncThirtyDayNoteArchives();
+      renderTeamPtoStrip();
+
+      const topbarLabel = document.getElementById("topbar-workspace-label");
+      if (topbarLabel) topbarLabel.textContent = card.title;
+
+      let actionButtonsHtml = "";
+      let bodyHtml = "";
+
+      if (card.type === "centers") {
+        actionButtonsHtml = `
+          <button type="button" onclick="openCenterModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 transition cursor-pointer">
+            + Add Health Center
+          </button>
+        `;
+        bodyHtml = renderCentersSubpageBody();
+      } else if (card.type === "sheets") {
+        actionButtonsHtml = `
+          <a href="https://docs.google.com/spreadsheets/" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 transition">
+            Google Sheets Home ↗
+          </a>
+          <button type="button" onclick="openSheetModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 transition cursor-pointer">
+            + Link Google Sheet
+          </button>
+        `;
+        bodyHtml = renderSheetsSubpageBody();
+      } else if (card.type === "outcomes") {
+        actionButtonsHtml = `
+          <button type="button" onclick="exportOutcomesCsv()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 transition cursor-pointer">
+            Export CSV
+          </button>
+        `;
+        bodyHtml = renderOutcomesSubpageBody();
+      } else if (card.type === "whiteboard") {
+        const archNotesCount = getArchivedWhiteboardNotes().length;
+        const archSheetsCount = getArchivedOutreachSheets().length;
+        actionButtonsHtml = `
+          <button type="button" onclick="openCardSubpage('card-archive')" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200/70 transition cursor-pointer">
+            View Archive (${archNotesCount + archSheetsCount})
+          </button>
+          <button type="button" onclick="openZoomExtractModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition cursor-pointer">
+            + Extract Zoom Summary
+          </button>
+        `;
+        bodyHtml = renderWhiteboardSubpageBody();
+      } else if (card.type === "archive") {
+        const archNotesCount = getArchivedWhiteboardNotes().length;
+        const archSheetsCount = getArchivedOutreachSheets().length;
+        actionButtonsHtml = `
+          <span class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200">
+            ${archNotesCount} Notes · ${archSheetsCount} Sheets
+          </span>
+        `;
+        bodyHtml = renderArchiveSubpageBody();
+      } else {
+        bodyHtml = `<div class="bg-white rounded-2xl border border-slate-200 p-6 text-sm text-slate-600">${escapeHtml(card.subtitle)}</div>`;
+      }
+
+      const view = document.getElementById("app-view");
+      view.innerHTML = `
+        <section class="bg-white rounded-3xl border border-slate-200/85 p-6 shadow-2xs space-y-4 text-center">
+          <div class="flex flex-wrap items-center justify-center gap-3">
+            <button type="button" onclick="renderHome()" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 transition cursor-pointer">
+              ← Back to Command Center
+            </button>
+            <div class="flex flex-wrap items-center justify-center gap-2">${actionButtonsHtml}</div>
+          </div>
+          <div class="flex flex-col items-center space-y-1">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Yuvo Health · Internal Workspace</p>
+            <h1 id="subpage-header-title" data-editable="cardTitle" data-id="${escapeHtml(card.id)}" onblur="handleInlineTextUpdate(this)" onkeydown="handleInlineKeydown(event, this)" class="text-2xl font-extrabold text-slate-900 mt-0.5 rounded-xl px-2 py-0.5 hover:bg-slate-100/80 focus:bg-amber-50/80 focus:outline-none focus:ring-2 focus:ring-blue-200 transition cursor-text">${escapeHtml(card.title)}</h1>
+            <p id="subpage-header-subtitle" data-editable="cardSubtitle" data-id="${escapeHtml(card.id)}" onblur="handleInlineTextUpdate(this)" onkeydown="handleInlineKeydown(event, this)" class="text-sm text-slate-500 mt-0.5 max-w-2xl mx-auto rounded-xl px-2 py-0.5 hover:bg-slate-100/80 focus:bg-amber-50/80 focus:outline-none focus:ring-2 focus:ring-blue-200 transition cursor-text">${escapeHtml(card.subtitle)}</p>
+          </div>
+        </section>
+        ${bodyHtml}
+      `;
+      applyLiveEditModeToDom();
+    }
+
+    function renderCentersSubpageBody() {
+      const q = (document.getElementById("center-search-input")?.value || "").trim().toLowerCase();
+      const centers = appState.centers || [];
+      const filtered = centers.filter(c => {
+        if (!q) return true;
+        return [c.name, c.badge, c.address, c.contactName, c.contactInfo, c.guidelines]
+          .some(v => String(v || "").toLowerCase().includes(q));
+      });
+
+      const listHtml = filtered.length > 0
+        ? filtered.map(c => {
+          const sum = getCenterSummary(c.name);
+          const mapQuery = encodeURIComponent(c.address || c.name);
+          const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${mapQuery}`;
+          const websiteUrl = c.website ? normalizeUrl(c.website) : "";
+          return `
+            <div class="bg-white rounded-2xl border border-slate-200/85 p-5 shadow-2xs flex flex-col items-center justify-between text-center gap-4">
+              <div class="space-y-2.5 flex flex-col items-center">
+                <div class="flex items-center justify-center gap-2 flex-wrap">
+                  <h3 class="text-base font-bold text-slate-900">${escapeHtml(c.name)}</h3>
+                  ${c.badge ? `<span class="px-2.5 py-0.5 rounded-lg text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200">${escapeHtml(c.badge)}</span>` : ""}
+                </div>
+                ${c.address ? `<p class="text-xs text-slate-600">📍 ${escapeHtml(c.address)}</p>` : ""}
+                <p class="text-xs text-slate-500">Last outreach logged: <strong class="text-slate-700">${sum.lastDate ? formatDisplayDate(sum.lastDate) : "No batches yet"}</strong></p>
+                <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+                  ${websiteUrl ? `<a href="${escapeHtml(websiteUrl)}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 transition">Center Website ↗</a>` : ""}
+                  <a href="${escapeHtml(mapsUrl)}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition">Google Maps ↗</a>
+                </div>
+              </div>
+
+              <div class="w-full max-w-3xl mx-auto space-y-3 flex flex-col items-center">
+                <div class="w-full rounded-xl bg-slate-50 border border-slate-200/75 p-3.5 text-center">
+                  <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Contact Information</p>
+                  <p class="text-xs font-bold text-slate-800 mt-1">${escapeHtml(c.contactName || "Primary Contact")}</p>
+                  <p class="text-xs text-slate-600 mt-0.5">${escapeHtml(c.contactInfo || "")}</p>
+                </div>
+                <p data-editable="centerGuidelines" data-id="${escapeHtml(c.id)}" data-multiline="true" onblur="handleInlineTextUpdate(this)" onkeydown="handleInlineKeydown(event, this)" class="text-xs text-slate-600 leading-relaxed max-w-2xl mx-auto rounded-xl px-2.5 py-1.5 hover:bg-slate-100/80 focus:bg-amber-50/80 focus:outline-none focus:ring-2 focus:ring-blue-200 transition cursor-text">${escapeHtml(c.guidelines || "")}</p>
+                <div class="pt-1 flex flex-wrap items-center justify-center gap-3 text-xs font-semibold">
+                  <button type="button" onclick="goToOutcomesForSheet('${escapeHtml(c.name)}')" class="px-3 py-1.5 rounded-xl bg-purple-50 text-purple-700 border border-purple-200 hover:bg-purple-100 transition cursor-pointer">
+                    Log / View Outcomes →
+                  </button>
+                  <button type="button" onclick="openCenterModal('${escapeHtml(c.id)}')" class="text-slate-600 hover:text-slate-900 cursor-pointer">Edit</button>
+                  <button type="button" onclick="deleteCenter('${escapeHtml(c.id)}')" class="text-rose-600 hover:underline cursor-pointer">Delete</button>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join("")
+        : `<div class="bg-white rounded-2xl border border-slate-200 p-6 text-xs text-slate-500 text-center">No matching health centers found.</div>`;
+
+      return `
+        <div class="flex flex-col items-center justify-center gap-2 text-center">
+          <input id="center-search-input" type="text" value="${escapeHtml(q)}" oninput="renderSubpage('card-centers')" placeholder="Search health centers, contacts, or clinic notes..." class="w-full sm:max-w-md rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs text-center" />
+          <span class="text-xs text-slate-500">${filtered.length} of ${centers.length} partner health centers</span>
+        </div>
+        <div class="space-y-4">${listHtml}</div>
+      `;
+    }
+
+    function openCenterModal(id = "") {
+      const c = (appState.centers || []).find(item => item.id === id) || {};
+      openModalPanel(`
+        <div class="flex items-center justify-between">
+          <h2 class="text-lg font-bold text-slate-900">${id ? "Edit Health Center" : "Add Health Center"}</h2>
+          <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-slate-700 text-xl leading-none cursor-pointer">×</button>
+        </div>
+        <form onsubmit="saveCenter(event, '${escapeHtml(id)}')" class="space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Health Center Name *</label>
+              <input id="hc-name" type="text" required value="${escapeHtml(c.name || "")}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Partner Tag</label>
+              <input id="hc-badge" type="text" value="${escapeHtml(c.badge || "")}" placeholder="e.g., FQHC Partner" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Clinic Address (for Google Maps)</label>
+              <input id="hc-address" type="text" value="${escapeHtml(c.address || "")}" placeholder="1420 Eastside Ave, New York, NY 10029" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Center Website URL</label>
+              <input id="hc-website" type="text" value="${escapeHtml(c.website || "")}" placeholder="https://..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Contact Name &amp; Role</label>
+              <input id="hc-contact-name" type="text" value="${escapeHtml(c.contactName || "")}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Email &amp; Phone</label>
+              <input id="hc-contact-info" type="text" value="${escapeHtml(c.contactInfo || "")}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Outreach Guidelines &amp; Notes</label>
+            <textarea id="hc-guidelines" rows="3" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">${escapeHtml(c.guidelines || "")}</textarea>
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 cursor-pointer">Cancel</button>
+            <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 cursor-pointer">Save Center</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function saveCenter(e, id) {
+      e.preventDefault();
+      const name = document.getElementById("hc-name").value.trim();
+      if (!name) return;
+      const payload = {
+        id: id || "hc-" + Date.now(),
+        name,
+        badge: document.getElementById("hc-badge").value.trim(),
+        address: document.getElementById("hc-address").value.trim(),
+        website: document.getElementById("hc-website").value.trim(),
+        contactName: document.getElementById("hc-contact-name").value.trim(),
+        contactInfo: document.getElementById("hc-contact-info").value.trim(),
+        guidelines: document.getElementById("hc-guidelines").value.trim()
+      };
+      appState.centers = appState.centers || [];
+      const idx = appState.centers.findIndex(c => c.id === payload.id);
+      if (idx >= 0) appState.centers[idx] = payload;
+      else appState.centers.push(payload);
+      saveState();
+      closeModal();
+      renderSubpage("card-centers");
+      showToast("Saved health center", "success");
+    }
+
+    function deleteCenter(id) {
+      appState.centers = (appState.centers || []).filter(c => c.id !== id);
+      saveState();
+      refreshAllReactiveViews();
+      showToast("Deleted health center & updated counts", "info");
+    }
+
+    function setSheetCategoryFilter(cat) {
+      activeSheetCategory = cat;
+      renderSubpage("card-sheets");
+    }
+
+    function updateSheetStageInline(sheetId, newStage) {
+      const normalized = normalizeSheetStage(newStage);
+      const sheet = (appState.sheets || []).find(s => s.id === sheetId);
+      if (!sheet) return;
+      sheet.status = normalized;
+      if (normalized === "Archive") {
+        sheet.archivedAt = getTodayISO();
+        sheet.outcomeLoggedPromptDismissed = false;
+      } else {
+        sheet.archivedAt = "";
+      }
+      saveState();
+      renderSubpage(currentSubpageId || "card-sheets");
+      if (normalized === "Archive") {
+        showToast("Sheet moved to Archive — confirm if logged in Outreach Outcome Tracker", "warn");
+      } else if (normalized === "Completed") {
+        showToast("Sheet marked Completed — ready to log outreach outcomes", "warn");
+      } else {
+        showToast(`Status set to ${normalized}`, "success");
+      }
+    }
+
+    function markSheetOutcomePromptDismissed(sheetId) {
+      const sheet = (appState.sheets || []).find(s => s.id === sheetId);
+      if (!sheet) return;
+      sheet.outcomeLoggedPromptDismissed = true;
+      saveState();
+      renderSubpage(currentSubpageId || "card-archive");
+      showToast("Noted as already logged in Outreach Outcome Tracker", "success");
+    }
+
+    function restoreArchivedSheet(sheetId) {
+      const sheet = (appState.sheets || []).find(s => s.id === sheetId);
+      if (!sheet) return;
+      sheet.status = "Active - Round 1";
+      sheet.archivedAt = "";
+      saveState();
+      renderSubpage(currentSubpageId || "card-archive");
+      showToast("Sheet restored to Active Outreach Sheets", "success");
+    }
+
+    function goToOutcomesForSheet(centerName) {
+      openCardSubpage("card-outcomes");
+      setTimeout(() => {
+        const sel = document.getElementById("outcome-center-select");
+        if (sel && centerName && centerName !== "All Centers") {
+          const match = Array.from(sel.options).find(o => o.value === centerName);
+          if (match) sel.value = centerName;
+        }
+        updateLiveBatchTotal();
+      }, 30);
+    }
+
+    function renderSheetsSubpageBody() {
+      const categories = ["All", "Unengaged Members", "Screenings", "Post-Discharge", "Reporting & Scripts"];
+      const pillsHtml = categories.map(cat => {
+        const active = activeSheetCategory === cat;
+        return `<button type="button" onclick="setSheetCategoryFilter('${escapeHtml(cat)}')" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${active ? "bg-slate-900 text-white" : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"}">${escapeHtml(cat)}</button>`;
+      }).join("");
+
+      const activeSheets = getActiveOutreachSheets().filter(s =>
+        activeSheetCategory === "All" || s.category === activeSheetCategory
+      );
+
+      const cardsHtml = activeSheets.length > 0
+        ? activeSheets.map(s => {
+          const stage = normalizeSheetStage(s.status);
+          const stageCls = SHEET_STAGE_BADGES[stage] || SHEET_STAGE_BADGES["Active - Round 1"];
+          const optionsHtml = SHEET_STAGE_OPTIONS.map(opt =>
+            `<option value="${escapeHtml(opt)}" ${stage === opt ? "selected" : ""}>${escapeHtml(opt)}</option>`
+          ).join("");
+
+          const completedPrompt = stage === "Completed"
+            ? `<div class="mt-3 p-3 rounded-xl bg-amber-50 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <p class="text-xs font-medium text-amber-950">This sheet is marked <strong>Completed</strong> — log final outreach outcomes in the tracker.</p>
+                <button type="button" onclick="goToOutcomesForSheet('${escapeHtml(s.center)}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-purple-600 text-white hover:bg-purple-700 transition shrink-0 cursor-pointer">
+                  Add Outreach Outcomes →
+                </button>
+              </div>`
+            : "";
+
+          return `
+            <div class="bg-white rounded-2xl border border-slate-200/85 p-5 shadow-2xs flex flex-col justify-between gap-3">
+              <div class="space-y-2">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                  <span class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">${escapeHtml(s.category)}</span>
+                  <select aria-label="Sheet Stage" onchange="updateSheetStageInline('${escapeHtml(s.id)}', this.value)" class="px-2.5 py-1 rounded-xl text-xs font-semibold border cursor-pointer ${stageCls}">
+                    ${optionsHtml}
+                  </select>
+                </div>
+                <h3 class="text-base font-bold text-slate-900">${escapeHtml(s.title)}</h3>
+                <p class="text-xs text-slate-500">Center: <span class="font-medium text-slate-700">${escapeHtml(s.center)}</span></p>
+                ${s.notes ? `<div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70 text-xs text-slate-600 leading-relaxed">${escapeHtml(s.notes)}</div>` : ""}
+                ${completedPrompt}
+              </div>
+              <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
+                <a href="${escapeHtml(normalizeUrl(s.url))}" target="_blank" rel="noopener noreferrer" class="px-3.5 py-1.5 rounded-xl font-semibold bg-emerald-600 text-white hover:bg-emerald-700 transition">Open Google Sheet ↗</a>
+                <div class="flex items-center gap-3 font-semibold">
+                  <button type="button" onclick="openSheetModal('${escapeHtml(s.id)}')" class="text-slate-600 hover:text-slate-900 cursor-pointer">Edit</button>
+                  <button type="button" onclick="deleteSheet('${escapeHtml(s.id)}')" class="text-rose-600 hover:underline cursor-pointer">Remove</button>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join("")
+        : `<div class="col-span-full bg-white rounded-2xl border border-slate-200 p-6 text-xs text-slate-500">No active outreach sheets in this view.</div>`;
+
+      return `
+        <div class="flex flex-col items-center justify-center gap-2 text-center">
+          <div class="flex flex-wrap items-center justify-center gap-2">${pillsHtml}</div>
+          <span class="text-xs text-slate-500">${activeSheets.length} ${activeSheets.length === 1 ? "sheet" : "sheets"}</span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-center">${cardsHtml}</div>
+      `;
+    }
+
+    function openSheetModal(id = "") {
+      const s = (appState.sheets || []).find(item => item.id === id) || {};
+      const stage = normalizeSheetStage(s.status || "Active - Round 1");
+      const centerOptions = ["All Centers", ...(appState.centers || []).map(c => c.name)].map(name =>
+        `<option value="${escapeHtml(name)}" ${(s.center || "All Centers") === name ? "selected" : ""}>${escapeHtml(name)}</option>`
+      ).join("");
+      const stageOptions = SHEET_STAGE_OPTIONS.map(opt =>
+        `<option value="${escapeHtml(opt)}" ${stage === opt ? "selected" : ""}>${escapeHtml(opt)}</option>`
+      ).join("");
+
+      openModalPanel(`
+        <div class="flex items-center justify-between">
+          <h2 class="text-lg font-bold text-slate-900">${id ? "Edit Outreach Sheet" : "Link Google Sheet"}</h2>
+          <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-slate-700 text-xl leading-none cursor-pointer">×</button>
+        </div>
+        <form onsubmit="saveSheet(event, '${escapeHtml(id)}')" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Sheet Title *</label>
+            <input id="sheet-title" type="text" required value="${escapeHtml(s.title || "")}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Category</label>
+              <select id="sheet-category" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                ${["Unengaged Members", "Screenings", "Post-Discharge", "Reporting & Scripts"].map(cat =>
+                  `<option value="${escapeHtml(cat)}" ${(s.category || "Unengaged Members") === cat ? "selected" : ""}>${escapeHtml(cat)}</option>`
+                ).join("")}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Status / Round</label>
+              <select id="sheet-status" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">${stageOptions}</select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Health Center</label>
+              <select id="sheet-center" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">${centerOptions}</select>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Google Sheet URL *</label>
+            <input id="sheet-url" type="text" required value="${escapeHtml(s.url || "https://docs.google.com/spreadsheets/")}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Workflow Notes</label>
+            <textarea id="sheet-notes" rows="3" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">${escapeHtml(s.notes || "")}</textarea>
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 cursor-pointer">Cancel</button>
+            <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer">Save Sheet</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function saveSheet(e, id) {
+      e.preventDefault();
+      const title = document.getElementById("sheet-title").value.trim();
+      if (!title) return;
+      const status = normalizeSheetStage(document.getElementById("sheet-status").value);
+      const existing = (appState.sheets || []).find(s => s.id === id);
+      const payload = {
+        id: id || "sheet-" + Date.now(),
+        title,
+        category: document.getElementById("sheet-category").value,
+        center: document.getElementById("sheet-center").value,
+        status,
+        url: document.getElementById("sheet-url").value.trim(),
+        notes: document.getElementById("sheet-notes").value.trim(),
+        archivedAt: status === "Archive" ? (existing?.archivedAt || getTodayISO()) : "",
+        outcomeLoggedPromptDismissed: status === "Archive" ? Boolean(existing?.outcomeLoggedPromptDismissed) : false
+      };
+      appState.sheets = appState.sheets || [];
+      const idx = appState.sheets.findIndex(s => s.id === payload.id);
+      if (idx >= 0) appState.sheets[idx] = payload;
+      else appState.sheets.push(payload);
+      saveState();
+      closeModal();
+      renderSubpage(currentSubpageId || "card-sheets");
+      if (status === "Archive") {
+        showToast("Sheet moved to Archive — confirm if logged in Outreach Outcome Tracker", "warn");
+      } else {
+        showToast("Saved outreach sheet", "success");
+      }
+    }
+
+    function deleteSheet(id) {
+      appState.sheets = (appState.sheets || []).filter(s => s.id !== id);
+      saveState();
+      refreshAllReactiveViews();
+      showToast("Removed outreach sheet & updated counts", "info");
+    }
+
+    function updateLiveBatchTotal() {
+      const ids = ["out-scheduled", "out-prev", "out-self", "out-newpcp", "out-oos", "out-unreach"];
+      const sum = ids.reduce((acc, id) => acc + (Number(document.getElementById(id)?.value) || 0), 0);
+      const badge = document.getElementById("live-batch-total");
+      if (badge) badge.textContent = `Batch Total: ${sum} ${sum === 1 ? "patient" : "patients"}`;
+    }
+
+    function renderOutcomesSubpageBody() {
+      const logs = appState.outreachLogs || [];
+      const centers = (appState.centers || []).map(c => c.name);
+      const centerSelectOptions = centers.map(name => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join("");
+
+      const overall = logs.reduce((acc, l) => {
+        acc.scheduled += Number(l.scheduled) || 0;
+        acc.prevScheduled += Number(l.prevScheduled) || 0;
+        acc.selfSchedule += Number(l.selfSchedule) || 0;
+        acc.newPcp += Number(l.newPcp) || 0;
+        acc.outOfService += Number(l.outOfService) || 0;
+        acc.unreachable += Number(l.unreachable) || 0;
+        return acc;
+      }, { scheduled: 0, prevScheduled: 0, selfSchedule: 0, newPcp: 0, outOfService: 0, unreachable: 0 });
+
+      const totalWorked = overall.scheduled + overall.prevScheduled + overall.selfSchedule + overall.newPcp + overall.outOfService + overall.unreachable;
+      const pct = (n) => totalWorked > 0 ? ((n / totalWorked) * 100).toFixed(1) + "%" : "0.0%";
+
+      const centerCards = centers.map(name => {
+        const s = getCenterSummary(name);
+        const t = s.totals;
+        const w = s.totalWorked;
+        const cPct = (n) => w > 0 ? ((n / w) * 100).toFixed(1) + "%" : "0.0%";
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200/85 p-5 shadow-2xs space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5 flex-wrap">
+                <h3 class="text-base font-bold text-slate-900">${escapeHtml(name)}</h3>
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  ${s.lastDate ? `Last Outreach: ${formatDisplayDate(s.lastDate)}` : "No Outreach Yet"}
+                </span>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="copyCenterReportOut('${escapeHtml(name)}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 transition cursor-pointer">
+                  Copy Center Report-Out
+                </button>
+                <button type="button" onclick="goToOutcomesForSheet('${escapeHtml(name)}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition cursor-pointer">
+                  + Log Batch
+                </button>
+              </div>
+            </div>
+
+            <p class="text-xs text-slate-500">
+              <strong class="text-slate-700">${w}</strong> total member outreached across <strong class="text-slate-700">${s.batchCount}</strong> ${s.batchCount === 1 ? "batch" : "batches"}
+              ${s.latestListType ? `· Latest list: <span class="text-slate-700 font-medium">${escapeHtml(s.latestListType)}</span>` : ""}
+            </p>
+
+            <div class="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden flex">
+              <div style="width:${w ? (t.scheduled / w) * 100 : 0}%" class="bg-emerald-500"></div>
+              <div style="width:${w ? (t.prevScheduled / w) * 100 : 0}%" class="bg-blue-500"></div>
+              <div style="width:${w ? (t.selfSchedule / w) * 100 : 0}%" class="bg-violet-500"></div>
+              <div style="width:${w ? (t.newPcp / w) * 100 : 0}%" class="bg-teal-500"></div>
+              <div style="width:${w ? (t.outOfService / w) * 100 : 0}%" class="bg-amber-400"></div>
+              <div style="width:${w ? (t.unreachable / w) * 100 : 0}%" class="bg-rose-500"></div>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+              <div class="rounded-xl border border-emerald-200 bg-emerald-50/50 p-2.5">
+                <p class="text-[11px] font-semibold text-emerald-700">Scheduled</p>
+                <p class="text-sm font-bold text-slate-900 mt-0.5">${t.scheduled} <span class="text-[11px] font-medium text-emerald-700">(${cPct(t.scheduled)})</span></p>
+              </div>
+              <div class="rounded-xl border border-blue-200 bg-blue-50/50 p-2.5">
+                <p class="text-[11px] font-semibold text-blue-700">Prev. Scheduled</p>
+                <p class="text-sm font-bold text-slate-900 mt-0.5">${t.prevScheduled} <span class="text-[11px] font-medium text-blue-700">(${cPct(t.prevScheduled)})</span></p>
+              </div>
+              <div class="rounded-xl border border-violet-200 bg-violet-50/50 p-2.5">
+                <p class="text-[11px] font-semibold text-violet-700">Will Self-Schedule</p>
+                <p class="text-sm font-bold text-slate-900 mt-0.5">${t.selfSchedule} <span class="text-[11px] font-medium text-violet-700">(${cPct(t.selfSchedule)})</span></p>
+              </div>
+              <div class="rounded-xl border border-teal-200 bg-teal-50/50 p-2.5">
+                <p class="text-[11px] font-semibold text-teal-700">New PCP</p>
+                <p class="text-sm font-bold text-slate-900 mt-0.5">${t.newPcp} <span class="text-[11px] font-medium text-teal-700">(${cPct(t.newPcp)})</span></p>
+              </div>
+              <div class="rounded-xl border border-amber-200 bg-amber-50/50 p-2.5">
+                <p class="text-[11px] font-semibold text-amber-800">Out of Service</p>
+                <p class="text-sm font-bold text-slate-900 mt-0.5">${t.outOfService} <span class="text-[11px] font-medium text-amber-800">(${cPct(t.outOfService)})</span></p>
+              </div>
+              <div class="rounded-xl border border-rose-200 bg-rose-50/50 p-2.5">
+                <p class="text-[11px] font-semibold text-rose-700">Unreachable (VMs)</p>
+                <p class="text-sm font-bold text-slate-900 mt-0.5">${t.unreachable} <span class="text-[11px] font-medium text-rose-700">(${cPct(t.unreachable)})</span></p>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      return `
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-center">
+          <div class="bg-white rounded-2xl border border-slate-200/85 p-4 shadow-2xs">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Total Member Outreached</p>
+            <p class="text-2xl font-extrabold text-slate-900 mt-1">${totalWorked}</p>
+            <p class="text-xs text-slate-500 mt-0.5">Across ${logs.length} outreach ${logs.length === 1 ? "batch" : "batches"}</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-emerald-200 bg-emerald-50/30 p-4 shadow-2xs">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Patients Scheduled</p>
+            <p class="text-2xl font-extrabold text-emerald-700 mt-1">${overall.scheduled} <span class="text-sm font-semibold">(${pct(overall.scheduled)})</span></p>
+            <p class="text-xs text-slate-500 mt-0.5">Booked directly by team</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-teal-200 bg-teal-50/30 p-4 shadow-2xs">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-teal-700">New PCP Assigned</p>
+            <p class="text-2xl font-extrabold text-teal-700 mt-1">${overall.newPcp} <span class="text-sm font-semibold">(${pct(overall.newPcp)})</span></p>
+            <p class="text-xs text-slate-500 mt-0.5">New PCPs logged</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200/85 p-4 shadow-2xs">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total Unreachable</p>
+            <p class="text-2xl font-extrabold text-slate-900 mt-1">${overall.outOfService + overall.unreachable} <span class="text-sm font-semibold text-slate-600">(${pct(overall.outOfService + overall.unreachable)})</span></p>
+            <p class="text-xs text-slate-500 mt-0.5">${overall.outOfService} out of service · ${overall.unreachable} VMs</p>
+          </div>
+        </div>
+
+        <form onsubmit="addOutcomeBatch(event)" class="bg-white rounded-3xl border-2 border-purple-200/80 p-6 shadow-2xs space-y-4 text-center">
+          <div class="flex flex-col items-center justify-center gap-2">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Log New Outreach Outcomes</h2>
+              <p class="text-xs text-slate-500">Enter patient counts below — center totals, percentages, and last outreach date update automatically.</p>
+            </div>
+            <span id="live-batch-total" class="px-3 py-1 rounded-xl text-xs font-bold bg-slate-100 text-slate-800 border border-slate-200">Batch Total: 0 patients</span>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Health Center *</label>
+              <select id="outcome-center-select" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white text-center">${centerSelectOptions}</select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Outreach Date *</label>
+              <input id="outcome-date" type="date" value="${getTodayISO()}" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-center" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Outreach List Type</label>
+              <select id="outcome-list-type" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white text-center">
+                <option value="Unengaged Members">Unengaged Members</option>
+                <option value="Preventative Screenings">Preventative Screenings</option>
+                <option value="Hospital Post-Discharge">Hospital Post-Discharge</option>
+                <option value="New PCP Outreach">New PCP Outreach</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            <div class="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-3">
+              <label class="block text-[10px] font-bold uppercase text-emerald-700">Patients Scheduled</label>
+              <p class="text-[11px] text-slate-500 mb-1.5">Booked by our team</p>
+              <input id="out-scheduled" type="number" min="0" value="0" oninput="updateLiveBatchTotal()" class="w-full rounded-xl border border-emerald-200 bg-white px-2.5 py-1.5 text-sm font-bold text-center" />
+            </div>
+            <div class="rounded-2xl border border-blue-200 bg-blue-50/40 p-3">
+              <label class="block text-[10px] font-bold uppercase text-blue-700">Previously Scheduled</label>
+              <p class="text-[11px] text-slate-500 mb-1.5">Already had appt</p>
+              <input id="out-prev" type="number" min="0" value="0" oninput="updateLiveBatchTotal()" class="w-full rounded-xl border border-blue-200 bg-white px-2.5 py-1.5 text-sm font-bold text-center" />
+            </div>
+            <div class="rounded-2xl border border-violet-200 bg-violet-50/40 p-3">
+              <label class="block text-[10px] font-bold uppercase text-violet-700">Will Self-Schedule</label>
+              <p class="text-[11px] text-slate-500 mb-1.5">Member booking direct</p>
+              <input id="out-self" type="number" min="0" value="0" oninput="updateLiveBatchTotal()" class="w-full rounded-xl border border-violet-200 bg-white px-2.5 py-1.5 text-sm font-bold text-center" />
+            </div>
+            <div class="rounded-2xl border border-teal-200 bg-teal-50/40 p-3">
+              <label class="block text-[10px] font-bold uppercase text-teal-700">New PCP</label>
+              <p class="text-[11px] text-slate-500 mb-1.5">New PCP assigned</p>
+              <input id="out-newpcp" type="number" min="0" value="0" oninput="updateLiveBatchTotal()" class="w-full rounded-xl border border-teal-200 bg-white px-2.5 py-1.5 text-sm font-bold text-center" />
+            </div>
+            <div class="rounded-2xl border border-amber-200 bg-amber-50/40 p-3">
+              <label class="block text-[10px] font-bold uppercase text-amber-800">Phone Out of Service</label>
+              <p class="text-[11px] text-slate-500 mb-1.5">Disconnected / invalid</p>
+              <input id="out-oos" type="number" min="0" value="0" oninput="updateLiveBatchTotal()" class="w-full rounded-xl border border-amber-200 bg-white px-2.5 py-1.5 text-sm font-bold text-center" />
+            </div>
+            <div class="rounded-2xl border border-rose-200 bg-rose-50/40 p-3">
+              <label class="block text-[10px] font-bold uppercase text-rose-700">Unreachable (VMs)</label>
+              <p class="text-[11px] text-slate-500 mb-1.5">Multiple VMs / no answer</p>
+              <input id="out-unreach" type="number" min="0" value="0" oninput="updateLiveBatchTotal()" class="w-full rounded-xl border border-rose-200 bg-white px-2.5 py-1.5 text-sm font-bold text-center" />
+            </div>
+          </div>
+
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+            <input id="outcome-note" type="text" placeholder="Optional batch note (e.g., Wave 2 colorectal screening call pass complete)" class="flex-1 rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-center" />
+            <button type="submit" class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-purple-600 text-white hover:bg-purple-700 transition shrink-0 cursor-pointer">
+              + Add Outreach Outcomes
+            </button>
+          </div>
+        </form>
+
+        <div class="space-y-3 text-center">
+          <h2 class="text-base font-bold text-slate-900">Outcomes &amp; Last Outreach by Health Center</h2>
+          <div class="space-y-4">${centerCards}</div>
+        </div>
+      `;
+    }
+
+    function addOutcomeBatch(e) {
+      e.preventDefault();
+      const center = document.getElementById("outcome-center-select").value;
+      const date = document.getElementById("outcome-date").value || getTodayISO();
+      const listType = document.getElementById("outcome-list-type").value;
+      const scheduled = Math.max(0, Number(document.getElementById("out-scheduled").value) || 0);
+      const prevScheduled = Math.max(0, Number(document.getElementById("out-prev").value) || 0);
+      const selfSchedule = Math.max(0, Number(document.getElementById("out-self").value) || 0);
+      const newPcp = Math.max(0, Number(document.getElementById("out-newpcp").value) || 0);
+      const outOfService = Math.max(0, Number(document.getElementById("out-oos").value) || 0);
+      const unreachable = Math.max(0, Number(document.getElementById("out-unreach").value) || 0);
+      const note = document.getElementById("outcome-note").value.trim();
+
+      appState.outreachLogs = appState.outreachLogs || [];
+      appState.outreachLogs.push({
+        id: "log-" + Date.now(),
+        center,
+        date,
+        listType,
+        scheduled,
+        prevScheduled,
+        selfSchedule,
+        newPcp,
+        outOfService,
+        unreachable,
+        note
+      });
+      saveState();
+      renderSubpage("card-outcomes");
+      showToast(`Logged outreach batch for ${center}`, "success");
+    }
+
+    function copyCenterReportOut(centerName) {
+      const s = getCenterSummary(centerName);
+      const t = s.totals;
+      const w = s.totalWorked || 1;
+      const fmt = (n) => `${n} (${((n / w) * 100).toFixed(1)}%)`;
+      const text = [
+        `${centerName} — Outreach Report-Out`,
+        `Last Outreach: ${s.lastDate ? formatDisplayDate(s.lastDate) : "N/A"} | Total Worked: ${s.totalWorked}`,
+        `• Scheduled: ${fmt(t.scheduled)}`,
+        `• Previously Scheduled: ${fmt(t.prevScheduled)}`,
+        `• Will Self-Schedule: ${fmt(t.selfSchedule)}`,
+        `• New PCP: ${fmt(t.newPcp)}`,
+        `• Out of Service: ${fmt(t.outOfService)}`,
+        `• Unreachable (VMs): ${fmt(t.unreachable)}`
+      ].join("\n");
+
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+      showToast(`Copied ${centerName} report-out`, "success");
+    }
+
+    function exportOutcomesCsv() {
+      const logs = appState.outreachLogs || [];
+      const headers = ["Center", "Date", "List Type", "Scheduled", "Previously Scheduled", "Will Self-Schedule", "New PCP", "Out of Service", "Unreachable", "Note"];
+      const rows = logs.map(l => [
+        l.center, l.date, l.listType, l.scheduled, l.prevScheduled, l.selfSchedule, l.newPcp, l.outOfService, l.unreachable, l.note || ""
+      ].map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(","));
+      const csv = [headers.join(","), ...rows].join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `outreach-outcomes-${getTodayISO()}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("Exported outreach outcomes CSV", "success");
+    }
+
+    function saveScratchpadValue(val) {
+      appState.whiteboard = appState.whiteboard || {};
+      appState.whiteboard.scratchpad = val;
+      saveState();
+      const badge = document.getElementById("scratchpad-saved-badge");
+      if (badge) badge.textContent = "Saved";
+    }
+
+    function openNoteModal(id = "") {
+      const n = (appState.whiteboard?.notes || []).find(item => item.id === id) || {};
+      openModalPanel(`
+        <div class="flex items-center justify-between">
+          <h2 class="text-lg font-bold text-slate-900">${id ? "Edit Sticky Note" : "Add Sticky Note"}</h2>
+          <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-slate-700 text-xl leading-none cursor-pointer">×</button>
+        </div>
+        <form onsubmit="saveNote(event, '${escapeHtml(id)}')" class="space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Title</label>
+              <input id="note-title" type="text" value="${escapeHtml(n.title || "")}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Tag</label>
+              <input id="note-tag" type="text" value="${escapeHtml(n.tag || "")}" placeholder="e.g., Workflow" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Color</label>
+              <select id="note-color" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                ${["amber", "blue", "emerald", "rose", "purple"].map(col =>
+                  `<option value="${col}" ${(n.color || "amber") === col ? "selected" : ""}>${col.charAt(0).toUpperCase() + col.slice(1)}</option>`
+                ).join("")}
+              </select>
+            </div>
+            <div class="flex items-end pb-2">
+              <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                <input id="note-pinned" type="checkbox" ${n.pinned ? "checked" : ""} class="rounded border-slate-300" />
+                Pin note (exempt from 30-day auto-archive)
+              </label>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Note Body *</label>
+            <textarea id="note-body" rows="4" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">${escapeHtml(n.body || "")}</textarea>
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 cursor-pointer">Cancel</button>
+            <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-amber-500 text-slate-950 hover:bg-amber-400 cursor-pointer">Save Note</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function saveNote(e, id) {
+      e.preventDefault();
+      const body = document.getElementById("note-body").value.trim();
+      if (!body) return;
+      const existing = (appState.whiteboard?.notes || []).find(n => n.id === id);
+      const payload = {
+        id: id || "note-" + Date.now(),
+        title: document.getElementById("note-title").value.trim(),
+        tag: document.getElementById("note-tag").value.trim(),
+        body,
+        color: document.getElementById("note-color").value || "amber",
+        pinned: Boolean(document.getElementById("note-pinned").checked),
+        createdDate: existing?.createdDate || getTodayISO(),
+        archivedAt: existing?.archivedAt || ""
+      };
+      appState.whiteboard.notes = appState.whiteboard.notes || [];
+      const idx = appState.whiteboard.notes.findIndex(n => n.id === payload.id);
+      if (idx >= 0) appState.whiteboard.notes[idx] = payload;
+      else appState.whiteboard.notes.unshift(payload);
+      saveState();
+      closeModal();
+      renderSubpage(currentSubpageId || "card-whiteboard");
+      showToast("Saved whiteboard note", "success");
+    }
+
+    function deleteNote(id) {
+      appState.whiteboard.notes = (appState.whiteboard?.notes || []).filter(n => n.id !== id);
+      saveState();
+      renderSubpage(currentSubpageId || "card-whiteboard");
+      showToast("Deleted note", "info");
+    }
+
+    function openMiscLinkModal(id = "") {
+      const lnk = (appState.whiteboard?.miscLinks || []).find(item => item.id === id) || {};
+      openModalPanel(`
+        <div class="flex items-center justify-between">
+          <h2 class="text-lg font-bold text-slate-900">${id ? "Edit Misc. Link" : "Add Misc. Link"}</h2>
+          <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-slate-700 text-xl leading-none cursor-pointer">×</button>
+        </div>
+        <form onsubmit="saveMiscLink(event, '${escapeHtml(id)}')" class="space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Link Label *</label>
+              <input id="misc-title" type="text" required value="${escapeHtml(lnk.title || "")}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Tag</label>
+              <input id="misc-tag" type="text" value="${escapeHtml(lnk.tag || "")}" placeholder="e.g., Reference" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">URL *</label>
+            <input id="misc-url" type="text" required value="${escapeHtml(lnk.url || "")}" placeholder="https://..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Short Note</label>
+            <input id="misc-note" type="text" value="${escapeHtml(lnk.note || "")}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 cursor-pointer">Cancel</button>
+            <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 cursor-pointer">Save Link</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function saveMiscLink(e, id) {
+      e.preventDefault();
+      const title = document.getElementById("misc-title").value.trim();
+      const url = document.getElementById("misc-url").value.trim();
+      if (!title || !url) return;
+      const payload = {
+        id: id || "link-" + Date.now(),
+        title,
+        url,
+        tag: document.getElementById("misc-tag").value.trim(),
+        note: document.getElementById("misc-note").value.trim()
+      };
+      appState.whiteboard.miscLinks = appState.whiteboard.miscLinks || [];
+      const idx = appState.whiteboard.miscLinks.findIndex(l => l.id === payload.id);
+      if (idx >= 0) appState.whiteboard.miscLinks[idx] = payload;
+      else appState.whiteboard.miscLinks.push(payload);
+      saveState();
+      closeModal();
+      renderSubpage("card-whiteboard");
+      showToast("Saved link", "success");
+    }
+
+    function deleteMiscLink(id) {
+      appState.whiteboard.miscLinks = (appState.whiteboard?.miscLinks || []).filter(l => l.id !== id);
+      saveState();
+      renderSubpage("card-whiteboard");
+      showToast("Removed link", "info");
+    }
+
+    function openMeetingModal(id = "") {
+      const m = (appState.whiteboard?.meetings || []).find(item => item.id === id) || {};
+      openModalPanel(`
+        <div class="flex items-center justify-between">
+          <h2 class="text-lg font-bold text-slate-900">${id ? "Edit Meeting" : "Add Meeting"}</h2>
+          <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-slate-700 text-xl leading-none cursor-pointer">×</button>
+        </div>
+        <form onsubmit="saveMeeting(event, '${escapeHtml(id)}')" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Meeting Title *</label>
+            <input id="mtg-title" type="text" required value="${escapeHtml(m.title || "")}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Date *</label>
+              <input id="mtg-date" type="date" required value="${escapeHtml(m.date || selectedCalendarDate || getTodayISO())}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Time</label>
+              <input id="mtg-time" type="text" value="${escapeHtml(m.time || "")}" placeholder="e.g., 10:30 AM" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Zoom / Meeting URL</label>
+            <input id="mtg-url" type="text" value="${escapeHtml(m.url || "")}" placeholder="https://zoom.us/j/..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Agenda / Notes</label>
+            <textarea id="mtg-notes" rows="3" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">${escapeHtml(m.notes || "")}</textarea>
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 cursor-pointer">Cancel</button>
+            <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 cursor-pointer">Save Meeting</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function saveMeeting(e, id) {
+      e.preventDefault();
+      const title = document.getElementById("mtg-title").value.trim();
+      if (!title) return;
+      const date = document.getElementById("mtg-date").value || getTodayISO();
+      const payload = {
+        id: id || "mtg-" + Date.now(),
+        title,
+        date,
+        time: document.getElementById("mtg-time").value.trim(),
+        tag: "Zoom",
+        url: document.getElementById("mtg-url").value.trim(),
+        notes: document.getElementById("mtg-notes").value.trim()
+      };
+      appState.whiteboard.meetings = appState.whiteboard.meetings || [];
+      const idx = appState.whiteboard.meetings.findIndex(m => m.id === payload.id);
+      if (idx >= 0) appState.whiteboard.meetings[idx] = payload;
+      else appState.whiteboard.meetings.push(payload);
+      selectedCalendarDate = date;
+      saveState();
+      closeModal();
+      renderSubpage("card-whiteboard");
+      showToast("Saved meeting", "success");
+    }
+
+    function deleteMeeting(id) {
+      appState.whiteboard.meetings = (appState.whiteboard?.meetings || []).filter(m => m.id !== id);
+      saveState();
+      renderSubpage("card-whiteboard");
+      showToast("Removed meeting", "info");
+    }
+
+    function selectCalendarDay(isoDate) {
+      selectedCalendarDate = isoDate;
+      renderSubpage("card-whiteboard");
+    }
+
+    function openZoomExtractModal(presetTitle = "", presetDate = "") {
+      const defaultKeywords = "Care management, Care navigator, Outreach, Cassie, Casey, Oriana";
+      openModalPanel(`
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">Extract "Care Management" from Zoom Summary</h2>
+            <p class="text-xs text-slate-500">Isolates Care Management, Care Navigator, Outreach, and team mentions from multi-topic Zoom recaps</p>
+          </div>
+          <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-slate-700 text-xl leading-none cursor-pointer">×</button>
+        </div>
+
+        <form onsubmit="saveZoomExtract(event)" class="space-y-4">
+          <div class="rounded-2xl border border-indigo-200 bg-indigo-50/40 p-4 space-y-3">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <label class="text-xs font-bold text-slate-800">1. Paste Full Zoom AI Companion Summary</label>
+              <button type="button" onclick="fillSampleZoomSummary()" class="text-xs font-semibold text-indigo-700 hover:underline cursor-pointer">Try Sample Multi-Topic Summary</button>
+            </div>
+            <textarea id="zoom-raw-input" rows="4" placeholder="Paste full Zoom summary here..." class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"></textarea>
+            <div class="flex flex-col sm:flex-row sm:items-center gap-2">
+              <label class="text-xs font-semibold text-slate-700 shrink-0">Target Section:</label>
+              <input id="zoom-target-keywords" type="text" value="${escapeHtml(defaultKeywords)}" class="flex-1 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs" />
+              <button type="button" onclick="runZoomCareManagementExtraction()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition shrink-0 cursor-pointer">
+                Extract Care Management
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Meeting Topic / Title *</label>
+              <input id="zoom-title" type="text" required value="${escapeHtml(presetTitle)}" placeholder="e.g., Eastside CHC Monthly Partner Sync" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Meeting Date *</label>
+              <input id="zoom-date" type="date" required value="${escapeHtml(presetDate || getTodayISO())}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Health Center / Tag</label>
+              <input id="zoom-center" type="text" placeholder="e.g., Eastside CHC" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Zoom Recording / Summary Link (Optional)</label>
+              <input id="zoom-url" type="text" placeholder="https://zoom.us/rec/share/..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label class="text-xs font-semibold text-slate-700">2. Extracted "Care Management" Portion *</label>
+              <span class="text-[11px] text-slate-400">Editable before posting</span>
+            </div>
+            <textarea id="zoom-extracted-output" rows="4" required placeholder="Extracted Care Management notes will appear here..." class="w-full rounded-xl border border-emerald-300 bg-emerald-50/20 px-3 py-2 text-xs"></textarea>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Extracted Next Steps (One per line — pin to Whiteboard after saving)</label>
+            <textarea id="zoom-next-steps" rows="2" placeholder="One action item per line..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"></textarea>
+          </div>
+
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 cursor-pointer">Cancel</button>
+            <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 cursor-pointer">Save Care Management Extract</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function fillSampleZoomSummary() {
+      const rawEl = document.getElementById("zoom-raw-input");
+      if (!rawEl) return;
+      rawEl.value = [
+        "Billing & Contracting:",
+        "• Reviewed Q1 fee schedule updates and claims clearinghouse status.",
+        "",
+        "Care Management:",
+        "• Cassie reviewed 12 hospital discharges needing 72-hour outreach and warm handoffs.",
+        "• Oriana and Casey coordinated care navigator outreach for unengaged members needing New PCP assignment.",
+        "",
+        "IT & Portal:",
+        "• Updated VPN certificates for clinic staff."
+      ].join("\n");
+    }
+
+    function runZoomCareManagementExtraction() {
+      const raw = document.getElementById("zoom-raw-input")?.value || "";
+      const kwInput = document.getElementById("zoom-target-keywords")?.value || "Care management, Care navigator, Outreach, Cassie, Casey, Oriana";
+      const terms = kwInput.split(",").map(t => t.trim().toLowerCase()).filter(Boolean);
+      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+
+      const matchedLines = lines.filter(line => {
+        const low = line.toLowerCase();
+        return terms.some(term => low.includes(term));
+      });
+
+      const outEl = document.getElementById("zoom-extracted-output");
+      const stepsEl = document.getElementById("zoom-next-steps");
+      if (outEl) {
+        outEl.value = matchedLines.length > 0
+          ? matchedLines.join("\n")
+          : "No explicit Care Management / Care Navigator / Outreach / Cassie / Casey / Oriana lines matched; paste or edit notes manually.";
+      }
+      if (stepsEl) {
+        const actionLines = matchedLines.filter(l => /^[-•*]|todo|follow up|review|log|call|reach out|assign/i.test(l));
+        stepsEl.value = actionLines.join("\n");
+      }
+      showToast("Extracted Care Management lines", "success");
+    }
+
+    function saveZoomExtract(e) {
+      e.preventDefault();
+      const title = document.getElementById("zoom-title").value.trim();
+      const extractedText = document.getElementById("zoom-extracted-output").value.trim();
+      if (!title || !extractedText) return;
+      const stepsRaw = document.getElementById("zoom-next-steps").value || "";
+      const nextSteps = stepsRaw.split(/\r?\n/).map(s => s.replace(/^[-•*\s]+/, "").trim()).filter(Boolean);
+
+      appState.whiteboard.zoomNotes = appState.whiteboard.zoomNotes || [];
+      appState.whiteboard.zoomNotes.unshift({
+        id: "zoom-" + Date.now(),
+        title,
+        date: document.getElementById("zoom-date").value || getTodayISO(),
+        center: document.getElementById("zoom-center").value.trim(),
+        url: document.getElementById("zoom-url").value.trim(),
+        keywords: document.getElementById("zoom-target-keywords").value.trim(),
+        extractedText,
+        nextSteps
+      });
+      saveState();
+      closeModal();
+      renderSubpage("card-whiteboard");
+      showToast("Saved Zoom Care Management extract", "success");
+    }
+
+    function pinZoomStepToWhiteboard(zoomId, stepIndex) {
+      const z = (appState.whiteboard?.zoomNotes || []).find(item => item.id === zoomId);
+      const stepText = z?.nextSteps?.[stepIndex];
+      if (!stepText) return;
+      appState.whiteboard.notes = appState.whiteboard.notes || [];
+      appState.whiteboard.notes.unshift({
+        id: "note-" + Date.now(),
+        title: z.title || "Zoom Next Step",
+        body: stepText,
+        tag: "Care Mgmt Action",
+        color: "amber",
+        pinned: false,
+        createdDate: getTodayISO(),
+        archivedAt: ""
+      });
+      saveState();
+      renderSubpage("card-whiteboard");
+      showToast("Pinned action step to Whiteboard", "success");
+    }
+
+    function deleteZoomNote(id) {
+      appState.whiteboard.zoomNotes = (appState.whiteboard?.zoomNotes || []).filter(z => z.id !== id);
+      saveState();
+      renderSubpage("card-whiteboard");
+      showToast("Removed Zoom extract", "info");
+    }
+
+    function buildAppsScriptSnippet() {
+      return `function doGet(e) {
+  var tz = Session.getScriptTimeZone();
+  var now = new Date();
+  var future = new Date(now.getTime() + 21 * 24 * 60 * 60 * 1000);
+  var calItems = [];
+  var ptoItems = [];
+
+  try {
+    var events = CalendarApp.getDefaultCalendar().getEvents(now, future);
+    events.forEach(function(ev) {
+      if (ev.isAllDayEvent()) return;
+      if (ev.getMyStatus() === CalendarApp.GuestStatus.NO) return;
+      var title = ev.getTitle() || "Scheduled Meeting";
+      var loc = ev.getLocation() || "";
+      var desc = ev.getDescription() || "";
+      var combined = title + "\\n" + loc + "\\n" + desc;
+      var zoomMatch = combined.match(/https?:\\/\\/(?:[a-z0-9-]+\\.)?zoom\\.us\\/(?:j|my|w|s)\\/[^\\s<"']+/i);
+      var joinUrl = zoomMatch ? zoomMatch[0] : (/^https?:\\/\\//i.test(loc.trim()) ? loc.trim() : "");
+      calItems.push({
+        syncId: "gcal-" + ev.getId() + "-" + ev.getStartTime().getTime(),
+        title: title,
+        date: Utilities.formatDate(ev.getStartTime(), tz, "yyyy-MM-dd"),
+        time: Utilities.formatDate(ev.getStartTime(), tz, "h:mm a"),
+        tag: zoomMatch ? "Zoom" : "Calendar",
+        url: joinUrl
+      });
+    });
+  } catch (err) {}
+
+  try {
+    var ptoCalId = (e && e.parameter && e.parameter.ptoCalId) ? e.parameter.ptoCalId : "";
+    var ptoCal = ptoCalId ? CalendarApp.getCalendarById(ptoCalId) : CalendarApp.getDefaultCalendar();
+    if (ptoCal) {
+      var ptoEvents = ptoCal.getEvents(now, new Date(now.getTime() + 60 * 24 * 60 * 60 * 1000));
+      ptoEvents.forEach(function(ev) {
+        var t = (ev.getTitle() || "") + " " + (ev.getDescription() || "");
+        if (/cassie|oriana|kaesy|casey/i.test(t) && /pto|off|out|ooo|vacation|leave/i.test(t)) {
+          ptoItems.push({
+            title: ev.getTitle() || "PTO",
+            startDate: Utilities.formatDate(ev.getStartTime(), tz, "yyyy-MM-dd"),
+            endDate: Utilities.formatDate(ev.getEndTime(), tz, "yyyy-MM-dd")
+          });
+        }
+      });
+    }
+  } catch (err) {}
+
+  return ContentService.createTextOutput(JSON.stringify({
+    meetings: calItems,
+    pto: ptoItems
+  })).setMimeType(ContentService.MimeType.JSON);
+}`;
+    }
+
+    function openSyncSettingsModal() {
+      const cfg = appState.syncConfig || {};
+      const snippet = buildAppsScriptSnippet();
+      openModalPanel(`
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">Link Google Calendar, PTO &amp; Zoom</h2>
+            <p class="text-xs text-slate-500">Syncs rolling 21-day meetings/Zoom links and Cassie P. / Oriana R. / Kaesy V. PTO</p>
+          </div>
+          <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-slate-700 text-xl leading-none cursor-pointer">×</button>
+        </div>
+
+        <form onsubmit="saveSyncSettings(event)" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Google Apps Script Web App URL</label>
+            <input id="sync-script-url" type="text" value="${escapeHtml(cfg.scriptUrl || "")}" placeholder="https://script.google.com/macros/s/.../exec" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Optional PTO Calendar ID (Leave blank to scan primary calendar)</label>
+            <input id="sync-pto-cal-id" type="text" value="${escapeHtml(cfg.ptoCalendarId || "")}" placeholder="e.g., team-pto@group.calendar.google.com" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-semibold text-slate-700">Google Apps Script Code</label>
+              <button type="button" onclick="copyAppsScriptSnippet()" class="text-xs font-semibold text-indigo-700 hover:underline cursor-pointer">Copy Script</button>
+            </div>
+            <pre class="rounded-xl bg-slate-900 text-slate-100 p-3 text-[11px] overflow-x-auto max-h-44">${escapeHtml(snippet)}</pre>
+          </div>
+
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 cursor-pointer">Cancel</button>
+            <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 cursor-pointer">Save &amp; Sync Now</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function copyAppsScriptSnippet() {
+      const ta = document.createElement("textarea");
+      ta.value = buildAppsScriptSnippet();
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+      showToast("Copied Google Apps Script code", "success");
+    }
+
+    async function saveSyncSettings(e) {
+      e.preventDefault();
+      appState.syncConfig = {
+        scriptUrl: document.getElementById("sync-script-url").value.trim(),
+        ptoCalendarId: document.getElementById("sync-pto-cal-id").value.trim(),
+        lastSyncedAt: appState.syncConfig?.lastSyncedAt || ""
+      };
+      saveState();
+      closeModal();
+      await syncAllLiveSources(true);
+    }
+
+    async function syncAllLiveSources(notifyUser = false) {
+      const url = (appState.syncConfig?.scriptUrl || "").trim();
+      if (!url) {
+        if (notifyUser) showToast("Add your Google Apps Script Web App URL in GCal Sync to pull live data", "info");
+        renderTeamPtoStrip();
+        return;
+      }
+
+      try {
+        const endpoint = new URL(url);
+        if (appState.syncConfig?.ptoCalendarId) {
+          endpoint.searchParams.set("ptoCalId", appState.syncConfig.ptoCalendarId.trim());
+        }
+        const resp = await fetch(endpoint.toString(), { method: "GET" });
+        if (!resp.ok) throw new Error("HTTP " + resp.status);
+        const data = await resp.json();
+
+        if (Array.isArray(data.meetings)) {
+          appState.whiteboard.meetings = appState.whiteboard.meetings || [];
+          data.meetings.forEach(m => {
+            const exists = appState.whiteboard.meetings.some(existing => existing.syncId && existing.syncId === m.syncId);
+            if (!exists) {
+              appState.whiteboard.meetings.push({
+                id: "mtg-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
+                syncId: m.syncId || "",
+                title: m.title || "Calendar Meeting",
+                date: m.date || getTodayISO(),
+                time: m.time || "",
+                tag: m.tag || "Zoom",
+                url: m.url || "",
+                notes: "Synced from Google Calendar"
+              });
+            }
+          });
+        }
+
+        if (Array.isArray(data.pto)) {
+          appState.ptoEntries = appState.ptoEntries || [];
+          data.pto.forEach(p => {
+            const member = matchTrackedPtoMember(p.title || p.memberName || "");
+            if (!member) return;
+            const exists = appState.ptoEntries.some(x => x.memberName === member && x.startDate === p.startDate);
+            if (!exists) {
+              appState.ptoEntries.push({
+                id: "pto-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
+                memberName: member,
+                startDate: p.startDate || getTodayISO(),
+                endDate: p.endDate || p.startDate || getTodayISO(),
+                label: "PTO",
+                source: "GCal"
+              });
+            }
+          });
+        }
+
+        appState.syncConfig.lastSyncedAt = new Date().toISOString();
+        saveState();
+        renderTeamPtoStrip();
+        if (currentSubpageId) renderSubpage(currentSubpageId);
+        if (notifyUser) showToast("Synced live calendar & PTO data", "success");
+      } catch (err) {
+        console.warn("Live sync error:", err);
+        if (notifyUser) showToast("Could not reach Apps Script URL — check deployment permissions", "warn");
+      }
+    }
+
+    function renderWhiteboardSubpageBody() {
+      const wb = appState.whiteboard || {};
+      const notes = getActiveWhiteboardNotes();
+      const miscLinks = wb.miscLinks || [];
+      const meetings = (wb.meetings || []).slice().sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+      const zoomNotes = wb.zoomNotes || [];
+
+      const noteColorMap = {
+        amber: "bg-amber-50/80 border-amber-200 text-amber-950",
+        blue: "bg-blue-50/80 border-blue-200 text-blue-950",
+        emerald: "bg-emerald-50/80 border-emerald-200 text-emerald-950",
+        rose: "bg-rose-50/80 border-rose-200 text-rose-950",
+        purple: "bg-purple-50/80 border-purple-200 text-purple-950"
+      };
+
+      const notesHtml = notes.length > 0
+        ? notes.map(n => {
+          const nCls = noteColorMap[n.color] || noteColorMap.amber;
+          return `
+            <div class="rounded-2xl border p-4 shadow-2xs flex flex-col justify-between gap-3 ${nCls}">
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between gap-2 text-[11px]">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    ${n.pinned ? `<span class="font-bold uppercase px-2 py-0.5 rounded-md bg-slate-900 text-white">Pinned</span>` : ""}
+                    ${n.tag ? `<span class="font-semibold px-2 py-0.5 rounded-md bg-white/80 border border-slate-200/70 text-slate-700">${escapeHtml(n.tag)}</span>` : ""}
+                  </div>
+                  <span class="text-slate-500">${n.createdDate ? formatDisplayDate(n.createdDate) : ""}</span>
+                </div>
+                ${n.title ? `<h3 class="text-sm font-bold text-slate-900">${escapeHtml(n.title)}</h3>` : ""}
+                <p data-editable="noteBody" data-id="${escapeHtml(n.id)}" data-multiline="true" onblur="handleInlineTextUpdate(this)" onkeydown="handleInlineKeydown(event, this)" class="text-xs leading-relaxed text-slate-700 whitespace-pre-line rounded-lg px-2 py-1 hover:bg-white/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-300 transition cursor-text">${escapeHtml(n.body)}</p>
+              </div>
+              <div class="pt-2 border-t border-black/5 flex items-center justify-end gap-3 text-[11px] font-semibold">
+                <button type="button" onclick="openNoteModal('${escapeHtml(n.id)}')" class="text-slate-700 hover:underline cursor-pointer">Edit</button>
+                <button type="button" onclick="deleteNote('${escapeHtml(n.id)}')" class="text-rose-600 hover:underline cursor-pointer">Erase</button>
+              </div>
+            </div>
+          `;
+        }).join("")
+        : `<div class="col-span-full bg-white/90 rounded-2xl border border-slate-200 p-5 text-xs text-slate-500">No active whiteboard notes yet. Click <strong>+ Add Sticky Note</strong> to add one.</div>`;
+
+      const miscLinksHtml = miscLinks.length > 0
+        ? miscLinks.map(lnk => `
+          <div class="rounded-2xl border border-slate-200/85 bg-slate-50/70 p-3.5 flex items-start justify-between gap-3">
+            <div class="min-w-0 space-y-1">
+              <div class="flex items-center gap-2 flex-wrap">
+                <a href="${escapeHtml(normalizeUrl(lnk.url))}" target="_blank" rel="noopener noreferrer" class="text-xs font-bold text-blue-700 hover:underline truncate">${escapeHtml(lnk.title)} ↗</a>
+                ${lnk.tag ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-white border border-slate-200 text-slate-600">${escapeHtml(lnk.tag)}</span>` : ""}
+              </div>
+              <p data-editable="miscLinkNote" data-id="${escapeHtml(lnk.id)}" onblur="handleInlineTextUpdate(this)" onkeydown="handleInlineKeydown(event, this)" class="text-[11px] text-slate-500 rounded-lg px-1.5 py-0.5 hover:bg-white focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-200 transition cursor-text">${escapeHtml(lnk.note || "Add note...")}</p>
+            </div>
+            <div class="flex items-center gap-2 text-[11px] font-semibold shrink-0">
+              <button type="button" onclick="openMiscLinkModal('${escapeHtml(lnk.id)}')" class="text-slate-600 hover:text-slate-900 cursor-pointer">Edit</button>
+              <button type="button" onclick="deleteMiscLink('${escapeHtml(lnk.id)}')" class="text-rose-600 hover:underline cursor-pointer">Remove</button>
+            </div>
+          </div>
+        `).join("")
+        : `<p class="text-xs text-slate-500">No miscellaneous links saved yet. Click <strong>+ Add Link</strong> to bookmark helpful team links.</p>`;
+
+      const dayMeetings = meetings.filter(m => m.date === selectedCalendarDate);
+      const calendarDays = Array.from({ length: 14 }, (_, i) => addDaysISO(getTodayISO(), i));
+      const dayPillsHtml = calendarDays.map(iso => {
+        const count = meetings.filter(m => m.date === iso).length;
+        const isSelected = iso === selectedCalendarDate;
+        const dt = new Date(iso + "T12:00:00");
+        const wk = dt.toLocaleDateString("en-US", { weekday: "short" });
+        const dayNum = dt.getDate();
+        return `
+          <button type="button" onclick="selectCalendarDay('${escapeHtml(iso)}')" class="px-3 py-2 rounded-2xl border text-left transition shrink-0 cursor-pointer ${isSelected ? "bg-slate-900 text-white border-slate-900" : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"}">
+            <div class="text-[10px] font-semibold opacity-75">${escapeHtml(wk)}</div>
+            <div class="text-sm font-bold">${dayNum}</div>
+            <div class="text-[10px] mt-0.5 ${isSelected ? "text-amber-300" : "text-indigo-600"}">${count > 0 ? `${count} mtg` : "·"}</div>
+          </button>
+        `;
+      }).join("");
+
+      const meetingsListHtml = dayMeetings.length > 0
+        ? dayMeetings.map(m => `
+          <div class="rounded-2xl border border-slate-200/85 bg-slate-50/60 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="space-y-1">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-xs font-bold text-indigo-700">${escapeHtml(m.time || "Scheduled")}</span>
+                <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">${escapeHtml(m.tag || "Zoom")}</span>
+                <h4 class="text-sm font-bold text-slate-900">${escapeHtml(m.title)}</h4>
+              </div>
+              <p data-editable="meetingNotes" data-id="${escapeHtml(m.id)}" onblur="handleInlineTextUpdate(this)" onkeydown="handleInlineKeydown(event, this)" class="text-xs text-slate-600 rounded-lg px-1.5 py-0.5 hover:bg-white focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-200 transition cursor-text">${escapeHtml(m.notes || "Add meeting notes...")}</p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0 flex-wrap">
+              ${m.url ? `<a href="${escapeHtml(normalizeUrl(m.url))}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 transition">Join Zoom ↗</a>` : ""}
+              <button type="button" onclick="openZoomExtractModal('${escapeHtml(m.title)}', '${escapeHtml(m.date)}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 transition cursor-pointer">+ Notes</button>
+              <button type="button" onclick="openMeetingModal('${escapeHtml(m.id)}')" class="text-xs font-semibold text-slate-600 hover:text-slate-900 px-1.5 cursor-pointer">Edit</button>
+              <button type="button" onclick="deleteMeeting('${escapeHtml(m.id)}')" class="text-xs font-semibold text-rose-600 hover:underline px-1 cursor-pointer">Delete</button>
+            </div>
+          </div>
+        `).join("")
+        : `<div class="rounded-2xl border border-slate-200/75 bg-slate-50/50 p-4 text-xs text-slate-500">No meetings scheduled for ${formatDisplayDate(selectedCalendarDate)}.</div>`;
+
+      const zoomNotesHtml = zoomNotes.length > 0
+        ? zoomNotes.map(z => {
+          const stepsHtml = (z.nextSteps || []).map((step, idx) => `
+            <div class="flex items-center justify-between gap-2 rounded-xl bg-amber-50/80 border border-amber-200/80 px-3 py-2 text-xs">
+              <span class="text-slate-800">${escapeHtml(step)}</span>
+              <button type="button" onclick="pinZoomStepToWhiteboard('${escapeHtml(z.id)}', ${idx})" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white border border-amber-300 text-amber-900 hover:bg-amber-100 transition shrink-0 cursor-pointer">
+                + Pin to Board
+              </button>
+            </div>
+          `).join("");
+
+          return `
+            <div class="bg-white rounded-2xl border border-slate-200/85 p-5 shadow-2xs space-y-3">
+              <div class="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <h4 class="text-base font-bold text-slate-900">${escapeHtml(z.title)}</h4>
+                    ${z.center ? `<span class="px-2.5 py-0.5 rounded-lg text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">${escapeHtml(z.center)}</span>` : ""}
+                  </div>
+                  <p class="text-xs text-slate-500 mt-0.5">${formatDisplayDate(z.date)}</p>
+                </div>
+                <div class="flex items-center gap-2 text-xs font-semibold">
+                  ${z.url ? `<a href="${escapeHtml(normalizeUrl(z.url))}" target="_blank" rel="noopener noreferrer" class="text-indigo-700 hover:underline">Recording ↗</a>` : ""}
+                  <button type="button" onclick="deleteZoomNote('${escapeHtml(z.id)}')" class="text-rose-600 hover:underline cursor-pointer">Delete</button>
+                </div>
+              </div>
+              <div class="rounded-xl bg-slate-50 border border-slate-200/75 p-3.5 text-xs text-slate-700 whitespace-pre-line leading-relaxed">${escapeHtml(z.extractedText)}</div>
+              ${stepsHtml ? `<div class="space-y-1.5"><p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Care Management Next Steps</p>${stepsHtml}</div>` : ""}
+            </div>
+          `;
+        }).join("")
+        : `<div class="bg-white rounded-2xl border border-slate-200 p-5 text-xs text-slate-500">No Zoom Care Management extracts saved yet. Click <strong>+ Extract Summary</strong> to parse a Zoom recap.</div>`;
+
+      return `
+        <section class="whiteboard-grid bg-white rounded-3xl border border-slate-200/85 p-6 shadow-2xs space-y-5 text-center">
+          <div class="flex flex-col items-center justify-center gap-2">
+            <div>
+              <div class="flex items-center justify-center gap-2 flex-wrap">
+                <h2 class="text-lg font-bold text-slate-900">Team Whiteboard</h2>
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-900">Persistent · Auto-Archives After 30 Days</span>
+              </div>
+              <p class="text-xs text-slate-500 mt-0.5">Jot down ideas, health center reminders, and process improvements.</p>
+            </div>
+            <button type="button" onclick="openNoteModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-amber-500 text-slate-950 hover:bg-amber-400 transition cursor-pointer">
+              + Add Sticky Note
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">${notesHtml}</div>
+
+          <div class="rounded-2xl bg-white/95 border border-slate-200/85 p-4 space-y-2">
+            <div class="flex items-center justify-center gap-2">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Quick Scratchpad (Auto-Saves Live)</span>
+              <span id="scratchpad-saved-badge" class="text-[11px] font-semibold text-emerald-700">Saved</span>
+            </div>
+            <textarea rows="3" oninput="saveScratchpadValue(this.value)" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs text-slate-700 text-center leading-relaxed focus:outline-none focus:border-blue-400">${escapeHtml(wb.scratchpad || "")}</textarea>
+          </div>
+
+          <div class="rounded-2xl bg-white/95 border border-slate-200/85 p-4 space-y-3">
+            <div class="flex flex-col items-center justify-center gap-2">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">Misc. Links</h3>
+                <p class="text-[11px] text-slate-500">Shared reference URLs, portals, and helpful team links.</p>
+              </div>
+              <button type="button" onclick="openMiscLinkModal()" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 transition cursor-pointer">
+                + Add Link
+              </button>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">${miscLinksHtml}</div>
+          </div>
+        </section>
+
+        <section class="bg-white rounded-3xl border border-slate-200/85 p-6 shadow-2xs space-y-4 text-center">
+          <div class="flex flex-col items-center justify-center gap-2">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900">Upcoming Meetings &amp; Calendar</h2>
+              <p class="text-xs text-slate-500">Team standups, health center readouts, and Zoom join links</p>
+            </div>
+            <div class="flex items-center justify-center gap-2 flex-wrap">
+              <button type="button" onclick="openSyncSettingsModal()" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 transition cursor-pointer">
+                Link Calendar
+              </button>
+              <button type="button" onclick="openMeetingModal()" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 transition cursor-pointer">
+                + Add Meeting
+              </button>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-center gap-2 overflow-x-auto pb-1">${dayPillsHtml}</div>
+          <div class="space-y-2.5">${meetingsListHtml}</div>
+        </section>
+
+        <section class="space-y-3 text-center">
+          <div class="flex flex-col items-center justify-center gap-2">
+            <h2 class="text-base font-bold text-slate-900">Zoom Care Management Extracts</h2>
+            <button type="button" onclick="openZoomExtractModal()" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 transition cursor-pointer">+ Extract Summary</button>
+          </div>
+          <div class="space-y-3">${zoomNotesHtml}</div>
+        </section>
+      `;
+    }
+
+    function renderArchiveSubpageBody() {
+      const archivedNotes = getArchivedWhiteboardNotes();
+      const archivedSheets = getArchivedOutreachSheets();
+
+      const noteColorMap = {
+        amber: "bg-amber-50/70 border-amber-200 text-amber-950",
+        blue: "bg-blue-50/70 border-blue-200 text-blue-950",
+        emerald: "bg-emerald-50/70 border-emerald-200 text-emerald-950",
+        rose: "bg-rose-50/70 border-rose-200 text-rose-950",
+        purple: "bg-purple-50/70 border-purple-200 text-purple-950"
+      };
+
+      const notesHtml = archivedNotes.length > 0
+        ? archivedNotes.map(n => {
+          const nCls = noteColorMap[n.color] || noteColorMap.amber;
+          return `
+            <div class="rounded-2xl border p-4 shadow-2xs flex flex-col justify-between gap-3 ${nCls}">
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between gap-2 text-[11px]">
+                  <span class="font-bold uppercase px-2 py-0.5 rounded-md bg-slate-200/80 text-slate-800">Archived · Created ${escapeHtml(n.createdDate || "")}</span>
+                  ${n.tag ? `<span class="font-semibold px-2 py-0.5 rounded-md bg-white/80 border border-slate-200/70 text-slate-700">${escapeHtml(n.tag)}</span>` : ""}
+                </div>
+                ${n.title ? `<h3 class="text-sm font-bold text-slate-900">${escapeHtml(n.title)}</h3>` : ""}
+                <p class="text-xs leading-relaxed text-slate-700 whitespace-pre-line">${escapeHtml(n.body)}</p>
+              </div>
+              <div class="pt-2 border-t border-black/5 flex items-center justify-end gap-3 text-[11px] font-semibold">
+                <button type="button" onclick="restoreArchivedNote('${escapeHtml(n.id)}')" class="text-blue-700 hover:underline cursor-pointer">Restore to Board</button>
+                <button type="button" onclick="deleteNote('${escapeHtml(n.id)}')" class="text-rose-600 hover:underline cursor-pointer">Delete</button>
+              </div>
+            </div>
+          `;
+        }).join("")
+        : `<div class="col-span-full bg-white rounded-2xl border border-slate-200/80 p-5 text-xs text-slate-500">No archived whiteboard notes yet. Non-pinned notes older than 30 days automatically move here.</div>`;
+
+      const sheetsHtml = archivedSheets.length > 0
+        ? archivedSheets.map(s => {
+          const needsOutcomePrompt = !s.outcomeLoggedPromptDismissed;
+          const promptBanner = needsOutcomePrompt
+            ? `<div class="mt-3 p-3 rounded-xl bg-amber-50 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <p class="text-xs font-medium text-amber-950">
+                  <strong>Logged in Final Outreach Outcomes Tracker?</strong> Confirm whether this archived sheet's final outcomes have been recorded.
+                </p>
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                  <button type="button" onclick="goToOutcomesForSheet('${escapeHtml(s.center)}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-purple-600 text-white hover:bg-purple-700 transition cursor-pointer">
+                    Go to Outcome Tracker →
+                  </button>
+                  <button type="button" onclick="markSheetOutcomePromptDismissed('${escapeHtml(s.id)}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white border border-amber-300 text-amber-900 hover:bg-amber-100 transition cursor-pointer">
+                    Yes, Already Logged
+                  </button>
+                </div>
+              </div>`
+            : `<div class="mt-2 text-[11px] font-semibold text-emerald-700">✓ Confirmed logged in Final Outreach Outcomes Tracker</div>`;
+
+          return `
+            <div class="bg-white rounded-2xl border border-slate-200/85 p-5 shadow-2xs space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">${escapeHtml(s.category)}</span>
+                <span class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-200/80 text-slate-800 border border-slate-300">Archive</span>
+              </div>
+              <h3 class="text-base font-bold text-slate-900">${escapeHtml(s.title)}</h3>
+              <p class="text-xs text-slate-500">Center: <span class="font-medium text-slate-700">${escapeHtml(s.center)}</span></p>
+              ${s.notes ? `<div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70 text-xs text-slate-600">${escapeHtml(s.notes)}</div>` : ""}
+              ${promptBanner}
+              <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
+                <a href="${escapeHtml(normalizeUrl(s.url))}" target="_blank" rel="noopener noreferrer" class="font-semibold text-emerald-700 hover:underline">Open Sheet ↗</a>
+                <div class="flex items-center gap-3">
+                  <button type="button" onclick="restoreArchivedSheet('${escapeHtml(s.id)}')" class="font-semibold text-blue-700 hover:underline cursor-pointer">Restore Active</button>
+                  <button type="button" onclick="deleteSheet('${escapeHtml(s.id)}')" class="font-semibold text-rose-600 hover:underline cursor-pointer">Remove</button>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join("")
+        : `<div class="col-span-full bg-white rounded-2xl border border-slate-200/80 p-5 text-xs text-slate-500">No archived outreach sheets yet. Select <strong>Archive</strong> on any sheet's dropdown to move it here.</div>`;
+
+      return `
+        <div class="space-y-3">
+          <h2 class="text-base font-bold text-slate-900">Outcomes &amp; Last Outreach by Health Center</h2>
+          <div class="space-y-4">${centerCards}</div>
+        </div>
+        ${renderLoggedOutreachBatchesTable(logs, centers)}
+      `;
+    }
+
+    function setLoggedBatchCenterFilter(centerName) {
+      selectedBatchCenterFilter = centerName || "All";
+      renderSubpage(currentSubpageId || "card-archive");
+    }
+
+    function renderLoggedOutreachBatchesTable(logs, centerNames = []) {
+      const availableCenters = Array.from(new Set([
+        ...(centerNames || []),
+        ...(appState?.centers || []).map(c => c.name),
+        ...(logs || []).map(l => l.center)
+      ].filter(Boolean)));
+
+      if (selectedBatchCenterFilter !== "All" && !availableCenters.includes(selectedBatchCenterFilter)) {
+        selectedBatchCenterFilter = "All";
+      }
+
+      const filteredLogs = (logs || []).filter(l =>
+        selectedBatchCenterFilter === "All" || l.center === selectedBatchCenterFilter
+      );
+      const sorted = filteredLogs.slice().sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+
+      const filterOptionsHtml = [
+        `<option value="All" ${selectedBatchCenterFilter === "All" ? "selected" : ""}>All Health Centers (${(logs || []).length})</option>`,
+        ...availableCenters.map(name => {
+          const count = (logs || []).filter(l => l.center === name).length;
+          return `<option value="${escapeHtml(name)}" ${selectedBatchCenterFilter === name ? "selected" : ""}>${escapeHtml(name)} (${count})</option>`;
+        })
+      ].join("");
+
+      const rowsHtml = sorted.length > 0
+        ? sorted.map(l => {
+          const sched = Number(l.scheduled) || 0;
+          const prev = Number(l.prevScheduled) || 0;
+          const newPcp = Number(l.newPcp) || 0;
+          const self = Number(l.selfSchedule) || 0;
+          const oos = Number(l.outOfService) || 0;
+          const unreach = Number(l.unreachable) || 0;
+          const total = sched + prev + newPcp + self + oos + unreach;
+          return `
+            <tr class="border-t border-slate-100 hover:bg-slate-50/60 transition">
+              <td class="py-3.5 px-4 whitespace-nowrap text-xs text-slate-700">${escapeHtml(l.date || "")}</td>
+              <td class="py-3.5 px-4 text-xs font-bold text-slate-900 max-w-[180px]">${escapeHtml(l.center || "")}</td>
+              <td class="py-3.5 px-4 text-xs text-slate-600 max-w-[140px]">${escapeHtml(l.listType || "")}</td>
+              <td class="py-3.5 px-4 text-xs font-bold text-emerald-700 text-right tabular-nums">${sched}</td>
+              <td class="py-3.5 px-4 text-xs text-slate-700 text-right tabular-nums">${prev}</td>
+              <td class="py-3.5 px-4 text-xs font-bold text-teal-700 text-right tabular-nums">${newPcp}</td>
+              <td class="py-3.5 px-4 text-xs text-slate-700 text-right tabular-nums">${self}</td>
+              <td class="py-3.5 px-4 text-xs text-slate-700 text-right tabular-nums">${oos}</td>
+              <td class="py-3.5 px-4 text-xs text-slate-700 text-right tabular-nums">${unreach}</td>
+              <td class="py-3.5 px-4 text-xs font-extrabold text-slate-900 text-right tabular-nums">${total}</td>
+              <td class="py-3.5 px-4 text-xs text-slate-600 min-w-[180px]">
+                <span data-editable="batchNote" data-id="${escapeHtml(l.id)}" onblur="handleInlineTextUpdate(this)" onkeydown="handleInlineKeydown(event, this)" class="inline-block rounded-lg px-2 py-0.5 hover:bg-slate-100 focus:bg-amber-50 focus:outline-none focus:ring-2 focus:ring-purple-200 transition cursor-text">${escapeHtml(l.note || "Add note...")}</span>
+              </td>
+              <td class="py-3.5 px-4 text-xs font-semibold text-right whitespace-nowrap">
+                <button type="button" onclick="deleteOutcomeBatch('${escapeHtml(l.id)}')" class="text-rose-600 hover:underline cursor-pointer">Delete</button>
+              </td>
+            </tr>
+          `;
+        }).join("")
+        : `<tr><td colspan="12" class="py-6 px-4 text-center text-xs text-slate-500">No outreach batches logged${selectedBatchCenterFilter !== "All" ? ` for ${escapeHtml(selectedBatchCenterFilter)}` : " yet"}.</td></tr>`;
+
+      return `
+        <section class="bg-white rounded-3xl border border-slate-200/85 shadow-2xs overflow-hidden text-center">
+          <div class="px-6 py-4 border-b border-slate-100 flex flex-col items-center justify-center gap-3">
+            <div class="flex items-center justify-center gap-2.5 flex-wrap">
+              <h2 class="text-base font-bold text-slate-900">Logged Outreach Batches</h2>
+              <span class="text-xs text-slate-500">${sorted.length} ${sorted.length === 1 ? "entry" : "entries"}</span>
+            </div>
+            <div class="flex items-center justify-center gap-2">
+              <label for="batch-center-filter" class="text-xs font-semibold text-slate-600 shrink-0">Filter by Center:</label>
+              <select id="batch-center-filter" onchange="setLoggedBatchCenterFilter(this.value)" class="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 text-center">
+                ${filterOptionsHtml}
+              </select>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-center border-collapse">
+              <thead>
+                <tr class="bg-slate-50/80 border-b border-slate-200/70 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  <th class="py-3 px-4 text-center">Date</th>
+                  <th class="py-3 px-4 text-center">Center</th>
+                  <th class="py-3 px-4 text-center">List</th>
+                  <th class="py-3 px-4 text-center">Scheduled</th>
+                  <th class="py-3 px-4 text-center">Prev. Scheduled</th>
+                  <th class="py-3 px-4 text-center">New PCP</th>
+                  <th class="py-3 px-4 text-center">Self Scheduled</th>
+                  <th class="py-3 px-4 text-center">OOS</th>
+                  <th class="py-3 px-4 text-center">Unreachable</th>
+                  <th class="py-3 px-4 text-center">Total</th>
+                  <th class="py-3 px-4 text-center">Notes</th>
+                  <th class="py-3 px-4 text-center">Action</th>
+                </tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>
+        </section>
+      `;
+    }
+
+    function deleteOutcomeBatch(id) {
+      appState.outreachLogs = (appState.outreachLogs || []).filter(l => l.id !== id);
+      saveState();
+      refreshAllReactiveViews();
+      showToast("Deleted outreach batch & updated totals", "info");
+    }
+
+    function renderArchiveSubpageBody() {
+      const archivedNotes = getArchivedWhiteboardNotes();
+      const archivedSheets = getArchivedOutreachSheets();
+      const logs = appState.outreachLogs || [];
+      const centerNames = (appState.centers || []).map(c => c.name);
+
+      const noteColorMap = {
+        amber: "bg-amber-50/70 border-amber-200 text-amber-950",
+        blue: "bg-blue-50/70 border-blue-200 text-blue-950",
+        emerald: "bg-emerald-50/70 border-emerald-200 text-emerald-950",
+        rose: "bg-rose-50/70 border-rose-200 text-rose-950",
+        purple: "bg-purple-50/70 border-purple-200 text-purple-950"
+      };
+
+      const notesHtml = archivedNotes.length > 0
+        ? archivedNotes.map(n => {
+          const nCls = noteColorMap[n.color] || noteColorMap.amber;
+          return `
+            <div class="rounded-2xl border p-4 shadow-2xs flex flex-col justify-between gap-3 ${nCls}">
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between gap-2 text-[11px]">
+                  <span class="font-bold uppercase px-2 py-0.5 rounded-md bg-slate-200/80 text-slate-800">Archived · Created ${escapeHtml(n.createdDate || "")}</span>
+                  ${n.tag ? `<span class="font-semibold px-2 py-0.5 rounded-md bg-white/80 border border-slate-200/70 text-slate-700">${escapeHtml(n.tag)}</span>` : ""}
+                </div>
+                ${n.title ? `<h3 class="text-sm font-bold text-slate-900">${escapeHtml(n.title)}</h3>` : ""}
+                <p class="text-xs leading-relaxed text-slate-700 whitespace-pre-line">${escapeHtml(n.body)}</p>
+              </div>
+              <div class="pt-2 border-t border-black/5 flex items-center justify-end gap-3 text-[11px] font-semibold">
+                <button type="button" onclick="restoreArchivedNote('${escapeHtml(n.id)}')" class="text-blue-700 hover:underline cursor-pointer">Restore to Board</button>
+                <button type="button" onclick="deleteNote('${escapeHtml(n.id)}')" class="text-rose-600 hover:underline cursor-pointer">Delete</button>
+              </div>
+            </div>
+          `;
+        }).join("")
+        : `<div class="col-span-full bg-white rounded-2xl border border-slate-200/80 p-5 text-xs text-slate-500">No archived whiteboard notes yet. Non-pinned notes older than 30 days automatically move here.</div>`;
+
+      const sheetsHtml = archivedSheets.length > 0
+        ? archivedSheets.map(s => {
+          const needsOutcomePrompt = !s.outcomeLoggedPromptDismissed;
+          const promptBanner = needsOutcomePrompt
+            ? `<div class="mt-3 p-3 rounded-xl bg-amber-50 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <p class="text-xs font-medium text-amber-950">
+                  <strong>Logged in Final Outreach Outcomes Tracker?</strong> Confirm whether this archived sheet's final outcomes have been recorded.
+                </p>
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                  <button type="button" onclick="goToOutcomesForSheet('${escapeHtml(s.center)}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-purple-600 text-white hover:bg-purple-700 transition cursor-pointer">
+                    Go to Outcome Tracker →
+                  </button>
+                  <button type="button" onclick="markSheetOutcomePromptDismissed('${escapeHtml(s.id)}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white border border-amber-300 text-amber-900 hover:bg-amber-100 transition cursor-pointer">
+                    Yes, Already Logged
+                  </button>
+                </div>
+              </div>`
+            : `<div class="mt-2 text-[11px] font-semibold text-emerald-700">✓ Confirmed logged in Final Outreach Outcomes Tracker</div>`;
+
+          return `
+            <div class="bg-white rounded-2xl border border-slate-200/85 p-5 shadow-2xs space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">${escapeHtml(s.category)}</span>
+                <span class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-200/80 text-slate-800 border border-slate-300">Archive</span>
+              </div>
+              <h3 class="text-base font-bold text-slate-900">${escapeHtml(s.title)}</h3>
+              <p class="text-xs text-slate-500">Center: <span class="font-medium text-slate-700">${escapeHtml(s.center)}</span></p>
+              ${s.notes ? `<div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70 text-xs text-slate-600">${escapeHtml(s.notes)}</div>` : ""}
+              ${promptBanner}
+              <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
+                <a href="${escapeHtml(normalizeUrl(s.url))}" target="_blank" rel="noopener noreferrer" class="font-semibold text-emerald-700 hover:underline">Open Sheet ↗</a>
+                <div class="flex items-center gap-3">
+                  <button type="button" onclick="restoreArchivedSheet('${escapeHtml(s.id)}')" class="font-semibold text-blue-700 hover:underline cursor-pointer">Restore Active</button>
+                  <button type="button" onclick="deleteSheet('${escapeHtml(s.id)}')" class="font-semibold text-rose-600 hover:underline cursor-pointer">Remove</button>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join("")
+        : `<div class="col-span-full bg-white rounded-2xl border border-slate-200/80 p-5 text-xs text-slate-500">No archived outreach sheets yet. Select <strong>Archive</strong> on any sheet's dropdown to move it here.</div>`;
+
+      return `
+        <div class="space-y-3 text-center">
+          <div class="flex flex-col items-center justify-center gap-1">
+            <h2 class="text-base font-bold text-slate-900">Archived Whiteboard Notes (30+ Days)</h2>
+            <span class="text-xs text-slate-500">${archivedNotes.length} ${archivedNotes.length === 1 ? "note" : "notes"}</span>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">${notesHtml}</div>
+        </div>
+
+        <div class="space-y-3 text-center">
+          <div class="flex flex-col items-center justify-center gap-1">
+            <h2 class="text-base font-bold text-slate-900">Archived Outreach Sheets</h2>
+            <span class="text-xs text-slate-500">${archivedSheets.length} ${archivedSheets.length === 1 ? "sheet" : "sheets"}</span>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">${sheetsHtml}</div>
+        </div>
+
+        ${renderLoggedOutreachBatchesTable(logs, centerNames)}
+      `;
+    }
+
+    function setLoggedBatchCenterFilter(centerName) {
+      selectedBatchCenterFilter = centerName || "All";
+      renderSubpage(currentSubpageId || "card-archive");
+    }
+
+    function restoreArchivedNote(noteId) {
+      const note = (appState.whiteboard?.notes || []).find(n => n.id === noteId);
+      if (!note) return;
+      note.archivedAt = "";
+      note.createdDate = getTodayISO();
+      saveState();
+      refreshAllReactiveViews();
+      showToast("Restored note to Team Whiteboard", "success");
+    }
+
+    function exportStandaloneHtml() {
+      const snapshot = deepClone(appState);
+      snapshot.userModified = true;
+      snapshot.lastUpdatedAt = Date.now();
+      const seedEl = document.getElementById("embedded-initial-state");
+      if (seedEl) seedEl.textContent = JSON.stringify(snapshot);
+      const htmlContent = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+      const blob = new Blob([htmlContent], { type: "text/html;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "care-navigation-command-center.html";
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("Exported standalone HTML with saved data", "success");
+    }
+
+    function handleImportJson(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || "{}"));
+          parsed.userModified = true;
+          parsed.lastUpdatedAt = Date.now();
+          localStorage.setItem(USER_MODIFIED_KEY, "true");
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+          appState = loadState();
+          saveState();
+          renderHome();
+          showToast("Imported workspace JSON", "success");
+        } catch (err) {
+          showToast("Invalid JSON file", "error");
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = "";
+    }
+
+    function resetWorkspaceConfirm() {
+      openModalPanel(`
+        <div class="space-y-4">
+          <h2 class="text-lg font-bold text-slate-900">Reset to Demo Data?</h2>
+          <p class="text-xs text-slate-600 leading-relaxed">This restores the default sample health centers, outreach sheets, logs, whiteboard notes, and meetings in your browser.</p>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 cursor-pointer">Cancel</button>
+            <button type="button" onclick="confirmResetWorkspace()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-rose-600 text-white hover:bg-rose-700 cursor-pointer">Reset Workspace</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function confirmResetWorkspace() {
+      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(USER_MODIFIED_KEY);
+      appState = deepClone(DEFAULT_STATE);
+      appState.userModified = false;
+      appState.lastUpdatedAt = 0;
+      try {
+        window.__appState = appState;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+        if (typeof window.scheduleCloudSync === "function") {
+          window.scheduleCloudSync();
+        }
+      } catch (err) {
+        console.warn("Reset save error:", err);
+      }
+      closeModal();
+      renderHome();
+      showToast("Workspace reset to default demo state", "info");
+    }
+
+    function initApp() {
+      appState = loadState();
+      window.__appState = appState;
+      applyUiCopyToBanner();
+      applyLiveEditModeToDom();
+      renderHome();
+      if (appState.syncConfig?.scriptUrl) {
+        syncAllLiveSources(false);
+      }
+    }
+
+    window.__applyRemoteWorkspaceState = function __applyRemoteWorkspaceState(remoteState) {
+      try {
+        if (!remoteState || typeof remoteState !== "object") return;
+        const localHasUserEdits = Boolean(
+          appState?.userModified || localStorage.getItem(USER_MODIFIED_KEY) === "true"
+        );
+        const remoteHasUserEdits = Boolean(remoteState.userModified);
+        const localTs = Number(appState?.lastUpdatedAt) || 0;
+        const remoteTs = Number(remoteState.lastUpdatedAt) || 0;
+
+        if (localHasUserEdits && !remoteHasUserEdits) {
+          if (typeof window.scheduleCloudSync === "function") {
+            window.scheduleCloudSync();
+          }
+          return;
+        }
+        if (localHasUserEdits && localTs > remoteTs) {
+          if (typeof window.scheduleCloudSync === "function") {
+            window.scheduleCloudSync();
+          }
+          return;
+        }
+
+        if (remoteHasUserEdits) {
+          localStorage.setItem(USER_MODIFIED_KEY, "true");
+        }
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(remoteState));
+        appState = loadState();
+        window.__appState = appState;
+        refreshAllReactiveViews();
+      } catch (err) {
+        console.warn("Failed applying remote workspace state:", err);
+      }
+    };
+
+    window.addEventListener("DOMContentLoaded", initApp);
+  </script>
+</body>
+</html>
